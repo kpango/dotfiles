@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-03T19:41:13Z",
+  "updated_at": "2026-12-05T19:37:41Z",
   "routing_policy": {
     "openCodeGoQuotaGuard": {
       "enabled": true,
@@ -14,7 +14,9 @@
     "openrouter_url": "https://openrouter.ai/api/v1/models",
     "opencode_go_models_url": "https://opencode.ai/zen/go/v1/models",
     "ollama_tags_url": "http://127.0.0.1:11434/api/tags",
-    "local_catalog_paths": ["~/.pi/agent/antigravity-model-catalog.json"],
+    "local_catalog_paths": [
+      "~/.pi/agent/antigravity-model-catalog.json"
+    ],
     "cache_dir": "~/.cache/pi/model-catalog",
     "hysteresis_margin": 0.02
   },
@@ -118,8 +120,14 @@
       "model_id": "deepseek-v4.1-flash",
       "family": "deepseek",
       "display_name": "DeepSeek V4.1 Flash (OpenCode Go)",
-      "harness_support": ["pi", "hermes"],
-      "eligible_tiers": ["Low", "Medium"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
+      "eligible_tiers": [
+        "Low",
+        "Medium"
+      ],
       "reasoning": true,
       "context_window": 131072,
       "max_output_tokens": 16384,
@@ -144,8 +152,15 @@
       "model_id": "kimi-k3.1-pro",
       "family": "moonshot",
       "display_name": "Kimi K3.1 Pro (OpenCode Go)",
-      "harness_support": ["pi", "hermes"],
-      "eligible_tiers": ["Medium", "High", "XHigh"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
+      "eligible_tiers": [
+        "Medium",
+        "High",
+        "XHigh"
+      ],
       "reasoning": true,
       "context_window": 262144,
       "max_output_tokens": 32768,
@@ -170,8 +185,14 @@
       "model_id": "qwen4-max",
       "family": "qwen",
       "display_name": "Qwen4 Max (OpenCode Go)",
-      "harness_support": ["pi", "hermes"],
-      "eligible_tiers": ["Medium", "High"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
+      "eligible_tiers": [
+        "Medium",
+        "High"
+      ],
       "reasoning": true,
       "context_window": 262144,
       "max_output_tokens": 32768,
@@ -196,8 +217,15 @@
       "model_id": "claude-haiku-5-5",
       "family": "anthropic",
       "display_name": "Claude Haiku 5.5",
-      "harness_support": ["pi", "claude", "hermes"],
-      "eligible_tiers": ["Low", "Medium"],
+      "harness_support": [
+        "pi",
+        "claude",
+        "hermes"
+      ],
+      "eligible_tiers": [
+        "Low",
+        "Medium"
+      ],
       "reasoning": true,
       "context_window": 1000000,
       "max_output_tokens": 16384,
@@ -222,8 +250,16 @@
       "model_id": "claude-sonnet-5-5",
       "family": "anthropic",
       "display_name": "Claude Sonnet 5.5",
-      "harness_support": ["pi", "claude", "agy", "hermes"],
-      "eligible_tiers": ["Medium", "High"],
+      "harness_support": [
+        "pi",
+        "claude",
+        "agy",
+        "hermes"
+      ],
+      "eligible_tiers": [
+        "Medium",
+        "High"
+      ],
       "reasoning": true,
       "context_window": 1000000,
       "max_output_tokens": 65536,
@@ -248,8 +284,16 @@
       "model_id": "claude-opus-5-5",
       "family": "anthropic",
       "display_name": "Claude Opus 5.5",
-      "harness_support": ["pi", "claude", "agy", "hermes"],
-      "eligible_tiers": ["XHigh", "Max"],
+      "harness_support": [
+        "pi",
+        "claude",
+        "agy",
+        "hermes"
+      ],
+      "eligible_tiers": [
+        "XHigh",
+        "Max"
+      ],
       "reasoning": true,
       "context_window": 1000000,
       "max_output_tokens": 65536,
@@ -274,8 +318,14 @@
       "model_id": "claude-fable-5-2",
       "family": "anthropic",
       "display_name": "Claude Fable 5.2",
-      "harness_support": ["pi", "claude", "hermes"],
-      "eligible_tiers": ["Max"],
+      "harness_support": [
+        "pi",
+        "claude",
+        "hermes"
+      ],
+      "eligible_tiers": [
+        "Max"
+      ],
       "reasoning": true,
       "context_window": 1000000,
       "max_output_tokens": 65536,
@@ -300,8 +350,12 @@
       "model_id": "claude-sonnet-5-5",
       "family": "anthropic",
       "display_name": "Claude Sonnet 5.5 (Antigravity CLI)",
-      "harness_support": ["pi"],
-      "eligible_tiers": ["High"],
+      "harness_support": [
+        "pi"
+      ],
+      "eligible_tiers": [
+        "High"
+      ],
       "reasoning": true,
       "context_window": 1000000,
       "max_output_tokens": 65536,
@@ -326,8 +380,15 @@
       "model_id": "gemini-4-hydrogen",
       "family": "google",
       "display_name": "Gemini 4 Hydrogen",
-      "harness_support": ["pi", "agy", "hermes"],
-      "eligible_tiers": ["Low", "Medium"],
+      "harness_support": [
+        "pi",
+        "agy",
+        "hermes"
+      ],
+      "eligible_tiers": [
+        "Low",
+        "Medium"
+      ],
       "reasoning": true,
       "context_window": 1048576,
       "max_output_tokens": 65536,
@@ -352,8 +413,16 @@
       "model_id": "gemini-4-argon",
       "family": "google",
       "display_name": "Gemini 4 Argon",
-      "harness_support": ["pi", "agy", "hermes"],
-      "eligible_tiers": ["High", "XHigh", "Max"],
+      "harness_support": [
+        "pi",
+        "agy",
+        "hermes"
+      ],
+      "eligible_tiers": [
+        "High",
+        "XHigh",
+        "Max"
+      ],
       "reasoning": true,
       "context_window": 1048576,
       "max_output_tokens": 65536,
@@ -378,15 +447,17 @@
       "model_id": "gpt-oss-120b",
       "family": "openai",
       "display_name": "GPT-OSS 120B (Antigravity CLI)",
-      "harness_support": ["agy"],
+      "harness_support": [
+        "agy"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
       "max_output_tokens": 32768,
       "compaction_threshold": null,
       "pricing": {
-        "input_per_1m": 0.03,
-        "output_per_1m": 0.187,
+        "input_per_1m": 0.09,
+        "output_per_1m": 0.36,
         "cache_read_per_1m": 0.03,
         "cache_write_per_1m": 0.0,
         "subscription_included": true
@@ -404,8 +475,14 @@
       "model_id": "gpt-6.2-sol",
       "family": "openai",
       "display_name": "GPT-6.2 Sol",
-      "harness_support": ["pi", "hermes"],
-      "eligible_tiers": ["Medium", "High"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
+      "eligible_tiers": [
+        "Medium",
+        "High"
+      ],
       "reasoning": true,
       "context_window": 1050000,
       "max_output_tokens": 128000,
@@ -430,8 +507,14 @@
       "model_id": "gpt-6.2-astra",
       "family": "openai",
       "display_name": "GPT-6.2 Astra",
-      "harness_support": ["pi", "hermes"],
-      "eligible_tiers": ["XHigh", "Max"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
+      "eligible_tiers": [
+        "XHigh",
+        "Max"
+      ],
       "reasoning": true,
       "context_window": 1050000,
       "max_output_tokens": 128000,
@@ -456,8 +539,13 @@
       "model_id": "gpt-oss-20b",
       "family": "local",
       "display_name": "GPT-OSS 20B (Local Ollama)",
-      "harness_support": ["pi", "hermes"],
-      "eligible_tiers": ["Low"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
+      "eligible_tiers": [
+        "Low"
+      ],
       "local_fallback_only": true,
       "reasoning": false,
       "context_window": 65536,
@@ -483,8 +571,13 @@
       "model_id": "qwen2.5-coder:32b",
       "family": "local",
       "display_name": "Qwen 2.5 Coder 32B (Local Ollama)",
-      "harness_support": ["pi", "hermes"],
-      "eligible_tiers": ["Medium"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
+      "eligible_tiers": [
+        "Medium"
+      ],
       "local_fallback_only": true,
       "reasoning": false,
       "context_window": 65536,
@@ -510,7 +603,9 @@
       "model_id": "jev",
       "family": "typesafe",
       "display_name": "Jev (TTSR Judge)",
-      "harness_support": ["pi"],
+      "harness_support": [
+        "pi"
+      ],
       "eligible_tiers": [],
       "auxiliary_role_only": true,
       "reasoning": false,
@@ -537,7 +632,9 @@
       "model_id": "lfm2-1.2b",
       "family": "local",
       "display_name": "LFM2 1.2B (Local Tiny/Memory)",
-      "harness_support": ["pi"],
+      "harness_support": [
+        "pi"
+      ],
       "eligible_tiers": [],
       "auxiliary_role_only": true,
       "local_fallback_only": true,
@@ -565,7 +662,10 @@
       "model_id": "deepseek-v4-pro",
       "family": "deepseek",
       "display_name": "DeepSeek V4 Pro",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -591,7 +691,10 @@
       "model_id": "glm-5.3",
       "family": "opencode-go",
       "display_name": "GLM-5.3",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -617,7 +720,10 @@
       "model_id": "grok-4.7",
       "family": "opencode-go",
       "display_name": "Grok 4.7",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -643,7 +749,10 @@
       "model_id": "muse-spark-1.2-contributor",
       "family": "opencode-go",
       "display_name": "Muse Spark 1.2 Contributor",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -669,7 +778,10 @@
       "model_id": "muse-spark-1.3-contributor",
       "family": "opencode-go",
       "display_name": "Muse Spark 1.3 Contributor",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -695,7 +807,10 @@
       "model_id": "glm-5.3-flash",
       "family": "opencode-go",
       "display_name": "GLM-5.3-Flash",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -721,7 +836,10 @@
       "model_id": "gpt-5.6-luna",
       "family": "openai",
       "display_name": "GPT-5.6 Luna",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -747,7 +865,10 @@
       "model_id": "gpt-6-luna",
       "family": "openai",
       "display_name": "GPT-6 Luna",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -773,7 +894,10 @@
       "model_id": "claude-haiku-5-5",
       "family": "anthropic",
       "display_name": "Claude Haiku 5.5",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -799,7 +923,10 @@
       "model_id": "hy3",
       "family": "opencode-go",
       "display_name": "Hy3",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -825,7 +952,10 @@
       "model_id": "hy4-preview",
       "family": "opencode-go",
       "display_name": "Hy4 preview",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -851,7 +981,10 @@
       "model_id": "kimi-k2.7-code",
       "family": "moonshot",
       "display_name": "Kimi K2.7 Code",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -877,7 +1010,10 @@
       "model_id": "kimi-k3",
       "family": "moonshot",
       "display_name": "Kimi K3",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -903,7 +1039,10 @@
       "model_id": "mimo-v2.6-flash",
       "family": "opencode-go",
       "display_name": "MiMo-V2.6-Flash",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -929,7 +1068,10 @@
       "model_id": "mimo-v2.6-pro",
       "family": "opencode-go",
       "display_name": "MiMo-V2.6-Pro",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -955,7 +1097,10 @@
       "model_id": "minimax-m3",
       "family": "opencode-go",
       "display_name": "MiniMax-M3",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -981,7 +1126,10 @@
       "model_id": "minimax-m3.1-flash",
       "family": "opencode-go",
       "display_name": "MiniMax M3.1 Flash",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1007,7 +1155,10 @@
       "model_id": "longcat-2.0",
       "family": "opencode-go",
       "display_name": "LongCat-2.0",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1033,7 +1184,10 @@
       "model_id": "step-5-preview",
       "family": "opencode-go",
       "display_name": "Step 5 Preview",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1059,7 +1213,10 @@
       "model_id": "beam-free",
       "family": "opencode-go",
       "display_name": "Beam Free",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1085,7 +1242,10 @@
       "model_id": "qwen3.8-max",
       "family": "qwen",
       "display_name": "Qwen3.8 Max",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1111,7 +1271,10 @@
       "model_id": "qwen3.8-flash",
       "family": "qwen",
       "display_name": "Qwen3.8 Flash",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1137,7 +1300,10 @@
       "model_id": "qwen3.7-plus",
       "family": "qwen",
       "display_name": "Qwen3.7 Plus",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1163,7 +1329,10 @@
       "model_id": "iceman-contributor-free",
       "family": "opencode-go",
       "display_name": "Iceman Contributor Free",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1189,7 +1358,10 @@
       "model_id": "gemini-4-argon",
       "family": "google",
       "display_name": "Gemini 4 Argon",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1215,7 +1387,10 @@
       "model_id": "hy4",
       "family": "opencode-go",
       "display_name": "Hy4",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1241,7 +1416,10 @@
       "model_id": "longcat-2.5-free",
       "family": "opencode-go",
       "display_name": "LongCat 2.5 Free",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1267,7 +1445,10 @@
       "model_id": "hy4-flash-free",
       "family": "opencode-go",
       "display_name": "Hy4 flash Free",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1293,7 +1474,10 @@
       "model_id": "longcat-2.5",
       "family": "opencode-go",
       "display_name": "LongCat-2.5",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1319,7 +1503,10 @@
       "model_id": "jev-1.14",
       "family": "opencode-go",
       "display_name": "Jev 1.14",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1345,7 +1532,10 @@
       "model_id": "gemini-decision-1",
       "family": "google",
       "display_name": "Gemini Decision 1",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1371,7 +1561,10 @@
       "model_id": "gpt-6-luna-decision",
       "family": "openai",
       "display_name": "GPT-6 Luna Decision",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1397,7 +1590,10 @@
       "model_id": "text-embedding-3-small",
       "family": "opencode-go",
       "display_name": "text-embedding-3-small",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1423,7 +1619,10 @@
       "model_id": "qwen3-embedding-8b",
       "family": "qwen",
       "display_name": "Qwen3 Embedding 8B",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1449,7 +1648,10 @@
       "model_id": "gemini-embedding-2",
       "family": "google",
       "display_name": "Gemini Embedding 2",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1475,7 +1677,10 @@
       "model_id": "hungerg-free",
       "family": "opencode-go",
       "display_name": "HungerG Free",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1501,7 +1706,10 @@
       "model_id": "step-5",
       "family": "opencode-go",
       "display_name": "Step 5",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1527,7 +1735,10 @@
       "model_id": "hy4-flash",
       "family": "opencode-go",
       "display_name": "Hy4 flash",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1553,7 +1764,10 @@
       "model_id": "beam-contributor",
       "family": "opencode-go",
       "display_name": "Beam Contributor",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1579,7 +1793,10 @@
       "model_id": "glm-5.4",
       "family": "opencode-go",
       "display_name": "GLM-5.4",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
@@ -1605,7 +1822,10 @@
       "model_id": "minimax-m4",
       "family": "opencode-go",
       "display_name": "MiniMax M4",
-      "harness_support": ["pi", "hermes"],
+      "harness_support": [
+        "pi",
+        "hermes"
+      ],
       "eligible_tiers": [],
       "reasoning": true,
       "context_window": 131072,
