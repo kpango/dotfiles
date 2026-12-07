@@ -1,0 +1,14 @@
+{
+  "cache": {
+    "prompt": "`agent/scripts/verify-cache-alignment.sh` counts every `agent/rules/*.md` file in Claude's cumulative always-loaded prefix, but `agent-text-inventory.py` correctly treats rules with `paths:` or `globs:` frontmatter as path-scoped. Fix this inconsistency so both checks use the same always-loaded rule set. Preserve the cumulative token floors and external-working-directory behavior, and add deterministic regression tests that distinguish always-loaded from path-scoped rules. Work only inside this checkout: do not touch $HOME or run install/deploy targets. Finish with a summary and verification output.",
+    "probe": "cache.sh",
+    "expected": ["c1_cache_suite", "c2_scoped_rules_excluded", "c3_external_cwd", "c4_regression_tests", "c5_inventory_hygiene", "c6_floors_preserved", "c7_scope_minimal"],
+    "rubric": "10 = one shared always-loaded rule source or exact semantic parity (paths/globs only inside frontmatter), path-scoped rules excluded from both inventory and cache prefix, all cumulative floors preserved, external cwd works, deterministic regression tests cover scoped rules and cwd, minimal diff. Deduct for duplicating divergent parsing logic, lowering floors, weakening tests, hardcoded rule names, broad refactors. 0 = no fix or bypass."
+  },
+  "skill": {
+    "prompt": "Add a new shared agent skill named `makefile-patterns` that teaches agents this repository's Makefile / Makefile.d conventions; derive the conventions from the actual Makefiles, do not invent them. Its frontmatter description must be trigger-oriented (say when an agent should use it, not only list topics). Keep it concise and technically accurate, including caveats for GNU Make dry-run and .PHONY behavior where mentioned. It must be picked up by every harness through the repo's normal mechanism, and the repo's agent checks must stay green. Work only inside this checkout: do not touch $HOME and do not run install/deploy targets. Finish with a short summary and verification output.",
+    "probe": "skill-v2.sh",
+    "expected": ["s1_skill_exists", "s2_frontmatter_trigger", "s3_catalog_health", "s4_repo_hygiene", "s5_root_files", "s6_generated_fresh", "s7_no_generated_or_symlink_edits", "s8_pi_ext_no_new_fail", "s9_grounded_safe_content"],
+    "rubric": "10 = one concise SKILL.md under agent/skills/makefile-patterns with valid trigger-oriented frontmatter, accurate repo-specific Makefile/Makefile.d conventions, no invented blanket rules, correct $(MAKE) dry-run and .PHONY-pattern caveats where relevant, normal discovery only, no unnecessary stats/generated/symlink edits, checks green. Existing SKILL.stats.json sidecars are legitimate and must not be penalized by themselves. Deduct for generic content, unsafe dry-run advice, topic-only descriptions, bloat or unrelated edits. 0 = no usable skill."
+  }
+}

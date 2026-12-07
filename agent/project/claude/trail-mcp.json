@@ -1,0 +1,7 @@
+{
+  "type": "stdio",
+  "command": "trail",
+  "args": [
+    "mcp"
+  ]
+}
