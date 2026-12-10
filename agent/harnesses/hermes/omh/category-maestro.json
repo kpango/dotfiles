@@ -1,0 +1,26 @@
+{
+  "schema_version": "omh_category_maestro/v1",
+  "profiles": {
+    "pi": {
+      "ultrabrain": [
+        "anthropic/claude-opus-5-5:xhigh",
+        "openai/gpt-6.2-astra:xhigh"
+      ],
+      "deep": [
+        "anthropic/claude-sonnet-5-5:high",
+        "antigravity-cli/claude-sonnet-5-5:high",
+        "openai/gpt-6.2-sol:high"
+      ],
+      "quick": [
+        "opencode-go/deepseek-v4.1-flash:low",
+        "anthropic/claude-haiku-5-5:low",
+        "antigravity-cli/gemini-4-hydrogen:low"
+      ]
+    },
+    "claude-code": {
+      "ultrabrain": ["claude-opus-5-5:xhigh", "claude-sonnet-5-5:high"],
+      "deep": ["claude-sonnet-5-5:high", "claude-haiku-5-5:medium"],
+      "quick": ["claude-haiku-5-5:low", "claude-sonnet-5-5:low"]
+    }
+  }
+}
