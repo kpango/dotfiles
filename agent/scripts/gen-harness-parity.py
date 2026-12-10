@@ -8,6 +8,7 @@ import errno
 import json
 import math
 import os
+import re
 import secrets
 import stat
 import sys
@@ -147,6 +148,18 @@ def json_bytes(value):
     return (
         json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     ).encode("utf-8")
+
+
+def prettier_json_bytes(value):
+    """json_bytes with arrays of plain strings kept on one line, as `make format/json`
+    (prettier) writes them; otherwise that formatter and --check keep flip-flopping."""
+    text = json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False)
+    text = re.sub(
+        r'\[\s*((?:"[^"\n]*",?\s*)+)\]',
+        lambda m: "[" + ", ".join(re.findall(r'"[^"\n]*"', m.group(1))) + "]",
+        text,
+    )
+    return (text + "\n").encode("utf-8")
 
 
 def display(path):
@@ -564,7 +577,7 @@ def projections():
             read_regular_bytes(
                 trail_mcp_dest, allow_missing=True, missing_dir_msg="missing output directory"
             ),
-            json_bytes({"type": "stdio", **copy.deepcopy(trail)}),
+            prettier_json_bytes({"type": "stdio", **copy.deepcopy(trail)}),
         ),
         ROOT / ".gemini/settings.json": update_json(ROOT / ".gemini/settings.json", gemini),
         # Keep OpenCode's native entrypoint intact.
