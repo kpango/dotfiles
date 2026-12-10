@@ -1,0 +1,3 @@
+# statix: `repeated_keys` flags `boot.x = ...; boot.y = ...;`, which is ordinary NixOS style and would mean
+# rewriting ~20 files into nested sets for no gain.
+disabled = [ "repeated_keys" ]
