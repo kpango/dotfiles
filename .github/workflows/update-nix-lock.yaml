@@ -29,9 +29,6 @@ concurrency:
   group: update-nix-lock
   cancel-in-progress: false
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
-
 jobs:
   update:
     name: "Update flake.lock"
@@ -86,6 +83,8 @@ jobs:
       # hash mismatch. See nix/overlays/default.nix for the prior occurrences.
       - name: Full nix test gate
         if: steps.check_diff.outputs.HAS_GIT_DIFF == 'true'
+        env:
+          NIX_EVAL_STRICT: "1"
         run: make nix/test
 
       - name: Push flake.lock to main

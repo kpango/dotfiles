@@ -27,7 +27,7 @@ RUN printf '%s\n' \
 # nix-devtools — install language-server + linting/formatting tools via nixpkgs.
 #   nil               : Nix Incremental Language Server (LSP)
 #   nixd              : alternative Nix language server (Pi .nix defaults name it)
-#   nixfmt-rfc-style  : official Nix formatter (RFC 166; binary: nixfmt)
+#   nixfmt            : official Nix formatter (RFC 166)
 #   statix            : Nix linter (anti-patterns + suggestions)
 #   deadnix           : find unused bindings in Nix files
 #   nix-tree          : interactive closure browser
@@ -37,10 +37,10 @@ FROM nix-base AS nix-devtools
 ARG TARGETARCH
 
 RUN --mount=type=cache,id=nix-cache-${TARGETARCH},target=/root/.cache/nix,sharing=locked \
-    nix profile install \
+    nix profile add \
       nixpkgs#nil \
       nixpkgs#nixd \
-      nixpkgs#nixfmt-rfc-style \
+      nixpkgs#nixfmt \
       nixpkgs#statix \
       nixpkgs#deadnix \
       nixpkgs#nix-tree \
