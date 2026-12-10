@@ -1,5 +1,4 @@
 {
-  config,
   pkgs,
   lib,
   dotfilesPath,
@@ -18,7 +17,7 @@
     open = false;
     powerManagement.enable = false;
     powerManagement.finegrained = false;
-    package = config.boot.kernelPackages.nvidiaPackages.stable;
+    branch = "stable";
   };
 
   boot.blacklistedKernelModules = lib.mkAfter [ "nouveau" ];

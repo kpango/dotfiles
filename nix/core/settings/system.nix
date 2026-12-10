@@ -42,8 +42,8 @@ in
   # Kernel & OS Performance Tuning
   kernel = {
     # Universal params applied to all generic NixOS hosts via modules/nixos/core/boot.nix.
-    # zswap.zpool is intentionally absent here: desktops use zsmalloc, laptops use z3fold —
-    # set in each host/profile's kernelParams.
+    # zswap.zpool is intentionally absent: z3fold/zbud were removed in kernel 6.15 and the
+    # zpool parameter itself in 6.18, so zsmalloc is the only allocator left.
     params = [
       "quiet"
       "nowatchdog"

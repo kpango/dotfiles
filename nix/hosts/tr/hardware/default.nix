@@ -88,7 +88,6 @@ in
     "nvme_core.default_ps_max_latency_us=0"
     "rd.driver.blacklist=nouveau"
     "zswap.max_pool_percent=10"
-    "zswap.zpool=z3fold" # z3fold: better compression density than zsmalloc for large RAM
     "loglevel=1"
     "acpi_backlight=none"
     # Warm reboot via ACPI or EFI hangs at a black screen on this board; the PCI (CF9) reset comes back

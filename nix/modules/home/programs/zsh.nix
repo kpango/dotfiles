@@ -36,7 +36,9 @@
   };
 
   # No `home.file."./.zshrc".force = true` here: home-manager's zsh module
-  # keys these as "./.zshrc"/"./.zshenv"/"./.zprofile" (dotDirRel defaults to "."), but
+  # keys these as "./.zshrc"/"./.zshenv"/"./.zprofile" (still the case on the locked
+  # home-manager, re-checked 2026-12-11 via home.file attribute names; programs.zsh.dotDir
+  # is now an absolute path and the old dotDirRel option is gone), but
   # checkLinkTargets' generated forcedPaths array keeps that literal "./"
   # while the runtime target path it's compared against is normalized to
   # ".zshrc" — the two strings never match, so force is a silent no-op for
