@@ -11,7 +11,6 @@
 {
   imports = [
     ./hardware.nix
-    ./hyprland.nix
   ];
 
   # k3s stays installed but is started by hand (`sudo systemctl start k3s`). Autostarting it hung

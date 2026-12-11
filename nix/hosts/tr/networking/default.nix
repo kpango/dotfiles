@@ -104,7 +104,6 @@
       iptables -I INPUT -i bond0 -j ACCEPT || true
       iptables -I FORWARD -i docker0 -j ACCEPT || true
       iptables -I FORWARD -o docker0 -j ACCEPT || true
-      iptables -I INPUT -p udp -m udp --dport 32768:60999 -j ACCEPT || true
     '';
   };
 

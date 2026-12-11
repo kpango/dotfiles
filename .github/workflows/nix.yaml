@@ -8,12 +8,36 @@ on:
       - "Makefile"
       - "Makefile.d/nix.mk"
       - ".github/workflows/nix.yaml"
+      # Read at evaluation time through the dotfiles-root path input
+      - "arch/**"
+      - "dockers/daemon.json"
+      - "dockers/config.json"
+      - "network/dns/resolv.dnsmasq.conf"
+      - "nvidia/**"
+      - "tmux.conf"
+      - "tmux.conf.d/**"
+      - "zshrc"
+      - "zshenv"
+      - "gitconfig"
+      - "gpg-agent.conf"
   pull_request:
     paths:
       - "nix/**"
       - "Makefile"
       - "Makefile.d/nix.mk"
       - ".github/workflows/nix.yaml"
+      # Read at evaluation time through the dotfiles-root path input
+      - "arch/**"
+      - "dockers/daemon.json"
+      - "dockers/config.json"
+      - "network/dns/resolv.dnsmasq.conf"
+      - "nvidia/**"
+      - "tmux.conf"
+      - "tmux.conf.d/**"
+      - "zshrc"
+      - "zshenv"
+      - "gitconfig"
+      - "gpg-agent.conf"
   workflow_dispatch:
   schedule:
     # Weekly on Monday 02:00 UTC — catches nixpkgs-unstable breakage

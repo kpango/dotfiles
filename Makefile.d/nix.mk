@@ -447,22 +447,9 @@ nix/test/docker:
 	@echo "==================================================="
 	@echo " nix/test/docker — $(NIX_HOST_NAME) via $(NIX_DOCKER_IMAGE)"
 	@echo "==================================================="
-	@docker volume inspect nix-store-dotfiles >/dev/null 2>&1 \
-		|| docker volume create nix-store-dotfiles >/dev/null
-	@docker run --rm \
-		--workdir /dotfiles/nix \
-		--volume "$(ROOTDIR):/dotfiles:ro" \
-		--volume "nix-store-dotfiles:/nix" \
-		--env "NIX_CONFIG=$(printf '%s\n' \
-			'extra-experimental-features = nix-command flakes' \
-			'trusted-users = root' \
-			'substituters = https://cache.nixos.org/' \
-			'trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=')" \
-		"$(NIX_DOCKER_IMAGE)" \
-		sh -c 'git config --global --add safe.directory /dotfiles && nix eval \
-			".#nixosConfigurations.$(NIX_HOST_NAME).config.system.stateVersion" \
-			--no-update-lock-file \
-			--extra-experimental-features "nix-command flakes"'
+	@FORCE_NIX_DOCKER=1 $(NIX_RUN) eval --raw \
+		".#nixosConfigurations.$(NIX_HOST_NAME).config.system.build.toplevel.drvPath" \
+		$(NIX_FLAGS) >/dev/null
 	@echo "  Docker eval passed."
 
 ## Build a QEMU VM image for NIX_HOST_NAME without launching it.
@@ -586,18 +573,16 @@ nix/secrets/wifi:
 
 ## Lint the Nix code: statix (rules in nix/statix.toml) and deadnix (unused arguments/bindings). Fails on any finding.
 nix/lint:
-	@echo "=> statix"
-	@$(NIX_RUN) run $(NIX_FLAGS) nixpkgs#statix -- check --config statix.toml .
-	@echo "=> deadnix"
-	@$(NIX_RUN) run $(NIX_FLAGS) nixpkgs#deadnix -- --fail .
+	@echo "=> statix + deadnix (versions pinned by flake.lock via the devShell)"
+	@$(NIX_RUN) develop $(NIX_FLAGS) -c sh -c 'statix check --config statix.toml . && deadnix --fail .'
 	@echo "  lint passed."
 
 ## Check that all .nix files are formatted with nixfmt.
 nix/fmt/check:
 	@echo "=> Checking Nix file formatting..."
-	@$(NIX_RUN) run $(NIX_FLAGS) nixpkgs#nixfmt -- --check $$(find "$(ROOTDIR)/nix" -name '*.nix' -not -path '*/result/*')
+	@$(NIX_RUN) fmt $(NIX_FLAGS) -- --check $$(cd "$(ROOTDIR)/nix" && find . -name '*.nix' -not -path './result/*')
 
 ## Auto-format all .nix files with nixfmt.
 nix/fmt:
 	@echo "=> Formatting Nix files..."
-	@NIX_WRITABLE=1 $(NIX_RUN) run $(NIX_FLAGS) nixpkgs#nixfmt -- $$(find "$(ROOTDIR)/nix" -name '*.nix' -not -path '*/result/*')
+	@NIX_WRITABLE=1 $(NIX_RUN) fmt $(NIX_FLAGS) -- $$(cd "$(ROOTDIR)/nix" && find . -name '*.nix' -not -path './result/*')

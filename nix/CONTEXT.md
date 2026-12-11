@@ -8,9 +8,6 @@
 - **builder 差し替え (builder override)**: `pkg.override { <buildXxxModule 引数名> = <別の buildXxxModule>; }`
   の形で、パッケージがコンパイルに使う Go/Rust 等のツールチェイン derivation を差し替えること。
   `pkg.overrideAttrs`(ビルド後の属性上書き)とは別の機構。
-- **本家追従 override**: nixpkgs の `package.nix` のビルドロジック(vendorHash 管理・ldflags 等)は
-  再利用しつつ、`src`(fetchFromGitHub の `tag`/`hash`)と `vendorHash` だけを上流の最新リリースに
-  差し替える override。`nix/overlays/default.nix` の既存コメントにある lumen/prmt のケースと同じ運用。
 
 ## 2. システム不変条件 (System Invariants)
 
@@ -26,30 +23,33 @@
   `pkgs.go`(= このオーバーレイの `go` override)の bump は golangci-lint の rebuild を自動的に
   強制する。
   **注意**: `prev.buildGoModule` 単体(`.override { go = final.go; }` を伴わない形)は
-  この不変条件を満たさない — nixpkgs の無印 `buildGoModule` は `buildGo126Module` への固定
-  エイリアスであり、`pkgs.go` を自動的に参照する汎用ビルダーではない(2026-09-18 の nixpkgs bump
-  対応時に判明)。この結合を外す/固定バージョンの builder に戻す変更をする場合、本 Invariant-3 を
-  更新すること。
+  この不変条件を満たさない — nixpkgs の無印 `buildGoModule` は固定バージョンの builder への
+  エイリアスであり、`pkgs.go` を自動的に参照する汎用ビルダーではない
+  (2026-12-11 時点で `buildGoModule = buildGo127Module`, `go = go_1_27`)。`go` の pin overlay は
+  2026-12-11 に削除済みで、`pkgs.go` は nixpkgs の既定に追従する。この結合を外す/固定バージョンの
+  builder に戻す変更をする場合、本 Invariant-3 を更新すること。
 
 ## 3. 責務境界と入出力規約 (Boundary & Contracts)
 
 - **許可される依存方向**: `nix/modules/home/packages/*.nix` → (パッケージ名を参照) →
   `nix/overlays/default.nix` が提供する override 済み `pkgs.<name>`。逆方向(overlay が
   `modules/home/packages/*.nix` の内容を参照する)は発生しない。
-- **バージョン更新の運用**: golangci-lint 本家の新タグが出た場合、`nix/overlays/default.nix` 内の
-  `version`/`src hash`/`vendorHash` を手動で更新する(自動追従の仕組みは持たない — 過剰実装回避のため
-  意図的に手動運用)。更新時は `nix build` で vendorHash の再取得(fakeHash からの
-  mismatch エラーで正しい hash を得る標準手順)を行う。
+- **golangci-lint のバージョン**: nixpkgs の `package.nix` に追従する(overlay は builder の束縛のみ)。
+  nixpkgs より新しい upstream タグが必要になった場合のみ `.overrideAttrs`(`version`/`src`/
+  `vendorHash` と、`finalAttrs.version` を埋め込む `ldflags`/`meta.changelog`)を overlay に戻し、
+  fakeHash → mismatch エラーから正しい hash を得る標準手順で更新する。
 
 - **最新追従の運用**: `make mac/install`(`nix/setup`)と `nix-update` は、ビルド前に
   `nix flake update` で全 input を最新へ更新する。最新でビルドが失敗したら直前の `flake.lock`
   (last-known-good)へ戻して再ビルドする。固定したい場合は `NIX_PIN_LOCK=1`(make) /
   `NIX_UPDATE_PIN=1`(nix-update)。更新後の `flake.lock` 差分は確認してコミットする。
 - **一時 workaround の管理**: nixpkgs 側の不具合を回避する overlay は、壊れている依存バージョンで
-  ガードして自動で無効化される形にする(`opencode`, `hadolint` が実例)。`hadolint` は
-  spdx 1.1.0.1 / language-docker 16.0.0 の間だけ upstream prebuilt を使う(2026-12-03 darwin、
-  2026-12-09 x86_64-linux も追加: NixOS 実インストールで同じ spdx 失敗を確認)。
-  再び壊れたら `overlays/default.nix` の `broken` 条件のバージョンを更新する。
+  ガードして自動で無効化される形にし、不要になった時点で削除する。2026-12-11 に `opencode` (node_modules hash) の overlay を削除した
+  (locked nixpkgs で構造が変わりガードが常に偽)。`hadolint` (upstream prebuilt) は残す: cache には
+  あるが、ガードは依存バージョンしか見ず Hydra の出力有無を見ないため、2026-12-09 の proart
+  インストールで `nix eval` が通っても実ビルドが spdx で落ちた再発を防ぐ。`prmt` の `doCheck = false` は Hydra に出力が
+  無い aarch64-darwin のみに限定している。再び壊れた場合は `nix eval` で `drvPath` と
+  `nix path-info --store https://cache.nixos.org <outPath>` を確認してから overlay を足す。
 
 ## 4. 既知の制約と非目標 (Constraints & Non-Goals)
 

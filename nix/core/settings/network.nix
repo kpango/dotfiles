@@ -26,7 +26,7 @@ let
     ;
 in
 {
-  # NextDNS profile — exposed so modules (dnsmasq add-cpe-id, raw conf templating) can read it.
+  # NextDNS profile — exposed so modules (raw conf templating) can read it.
   nextdns = {
     profileId = nextdnsProfileId;
     hostname = nextdnsHostname;
@@ -60,15 +60,6 @@ in
     "100.100.100.100"
     nextdnsDirectV6Primary
     nextdnsDirectV6Secondary
-  ];
-  # Dnsmasq upstream servers — NextDNS anycast endpoints, profile identified via add-cpe-id
-  # (configured in nix/modules/nixos/network/dnsmasq.nix from settings.network.nextdns.profileId).
-  dnsmasqCacheSize = 10000;
-  dnsmasqServers = [
-    nextdnsAnycastV6Primary
-    nextdnsAnycastV6Secondary
-    nextdnsAnycastV4Primary
-    nextdnsAnycastV4Secondary
   ];
   # NTP Servers
   ntpServers = [

@@ -49,7 +49,6 @@
 
   # User Configuration
   users.mutableUsers = false;
-  users.allowNoPasswordLogin = true;
   users.users.${username} = {
     isNormalUser = true;
     uid = settings.system.uid;

@@ -38,8 +38,8 @@
         ExecStart = "${pkgs.gopls}/bin/gopls -listen=${settings.services.gopls.host}:${toString settings.services.gopls.port} -logfile=${settings.services.gopls.logfile}";
         Restart = "on-failure";
         RestartSec = "5s";
-        StandardOutput = "syslog";
-        StandardError = "syslog";
+        StandardOutput = "journal";
+        StandardError = "journal";
         SyslogIdentifier = "gopls";
       };
       Install = {

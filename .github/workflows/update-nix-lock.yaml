@@ -76,7 +76,7 @@ jobs:
             echo "HAS_GIT_DIFF=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # eval (4 NixOS hosts) + eval/darwin (3 hosts) + flake check + dry-run
+      # eval (5 NixOS hosts, NIX_TEST_HOSTS) + eval/darwin (the `mac` host) + flake check + dry-run
       # (NIX_HOST_NAME, default tr) + dry-run/darwin. Resolves every derivation
       # graph without building, which is what catches the regression class this
       # gate exists for: an attribute that disappeared, a renamed builder, a

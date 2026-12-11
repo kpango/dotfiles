@@ -13,8 +13,9 @@
 {
   home.packages = with pkgs; [
     # C / C++
-    # ccache pulls elfutils via nativeBuildInputs on newer nixpkgs revisions,
-    # which is unsupported on aarch64-darwin. Moved to modules/home/packages/linux.nix.
+    # ccache's elfutils dependency is Linux-only inside nixpkgs now (package.nix guards it with
+    # isLinux), so it builds on aarch64-darwin too (cached, checked 2026-12-11).
+    ccache
     # dockers/base.Dockerfile apt-installs the plain `clang` compiler alongside
     # clang-tools/llvm; the bare compiler binary was missing here.
     clang
@@ -177,8 +178,8 @@
     kubebuilder
     kubecolor
     kubectl
-    # kubectl-gadget depends on elfutils/eBPF, which is Linux-only and fails on aarch64-darwin.
-    # It has been moved to modules/home/packages/linux.nix.
+    # kubectl-gadget is only the client; it evaluates and is cached on aarch64-darwin (2026-12-11).
+    kubectl-gadget
     kubectl-tree
     kubectx
     kubefwd
@@ -242,7 +243,6 @@
     gettext
     gh
     ghq
-    git
     git-crypt
     gnupg
     graphviz
@@ -297,7 +297,6 @@
     pay-respects
     tig
     tldr
-    tmux
     tmux-xpanes
     translate-shell
     ugrep
@@ -313,7 +312,6 @@
     yq-go
     yt-dlp
     zip
-    zsh
     # dockers/rust.Dockerfile cargo-binstalls this; arch/aur_desk.list has
     # the matching AUR package (zsh-patina-bin) for the desk host.
     zsh-patina

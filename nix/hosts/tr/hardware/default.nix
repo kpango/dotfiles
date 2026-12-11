@@ -74,6 +74,10 @@ in
   ];
 
   # Kernel parameters — Threadripper 3990X / TRX40 / RTX 2070 SUPER
+  # loglevel=1 as a kernelParam never applied: modules/nixos/core/boot.nix adds loglevel=4 after it and the
+  # kernel takes the last one. boot.consoleLogLevel is the option that wins.
+  boot.consoleLogLevel = 1;
+
   boot.kernelParams = [
     "amd_iommu=on"
     "iommu=pt"
@@ -88,7 +92,6 @@ in
     "nvme_core.default_ps_max_latency_us=0"
     "rd.driver.blacklist=nouveau"
     "zswap.max_pool_percent=10"
-    "loglevel=1"
     "acpi_backlight=none"
     # Warm reboot via ACPI or EFI hangs at a black screen on this board; the PCI (CF9) reset comes back
     "reboot=pci"

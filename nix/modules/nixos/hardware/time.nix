@@ -4,9 +4,9 @@
   services.chrony = {
     enable = true;
     servers = settings.network.ntpServers;
+    makestep.threshold = 1.0;
     extraConfig = ''
       minsources 2
-      makestep 1.0 3
       leapsecmode slew
       stratumweight 0
       local stratum 10
