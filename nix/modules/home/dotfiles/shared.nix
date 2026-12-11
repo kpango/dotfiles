@@ -20,15 +20,12 @@
   # Tmux scripts live in tmux.conf.d/ and must be real copies in ~/.zcache so
   # zcompile can write .zwc alongside them (nix-store paths are read-only).
   # Mirrors the `make dotfiles/compile` step.
-  # Prefer cpz/rmz like zsh/04-aliases.zsh does. The activation PATH is empty
-  # (home.emptyActivationPath, stateVersion >= 22.11), so look where
-  # packages/shared.nix's installCargoBinTools installs them, and run after it
-  # (which itself runs after writeBoundary).
-  home.activation.compileTmuxScripts = lib.hm.dag.entryAfter [ "installCargoBinTools" ] ''
-    cargoBin="''${CARGO_HOME:-$HOME/.cargo}/bin"
+  # Use cpz/rmz (nixpkgs' fuc) like zsh/04-aliases.zsh does. The activation PATH is empty
+  # (home.emptyActivationPath, stateVersion >= 22.11), so reference the store path directly.
+  home.activation.compileTmuxScripts = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     # cpz refuses to overwrite without -f; rmz has no -r and is always recursive.
-    if [ -x "$cargoBin/cpz" ]; then cpCmd=("$cargoBin/cpz" -f); else cpCmd=(cp -f); fi
-    if [ -x "$cargoBin/rmz" ]; then rmCmd=("$cargoBin/rmz" -f); else rmCmd=(rm -f); fi
+    cpCmd=(${pkgs.fuc}/bin/cpz -f)
+    rmCmd=(${pkgs.fuc}/bin/rmz -f)
     $DRY_RUN_CMD mkdir -p "$HOME/.zcache"
     for pair in "kube:tmux-kube" "status-left:tmux-status-left" "short-path:tmux-short-path" "status-branch:tmux-status-branch"; do
       src="''${pair%%:*}"

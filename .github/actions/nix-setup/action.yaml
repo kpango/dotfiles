@@ -1,0 +1,34 @@
+name: "Set up Nix"
+description: >-
+  Install Nix (Determinate installer) with the repository's nix.conf tuning and, optionally, the
+  Magic Nix Cache. One definition for every job in nix.yaml and update-nix-lock.yaml.
+
+inputs:
+  cache:
+    description: "Enable the Magic Nix Cache (GitHub Actions cache backend). Disable on runners where it is known to crash."
+    required: false
+    default: "true"
+  github-token:
+    description: "Token Nix uses for api.github.com requests (avoids anonymous rate limits when fetching flake inputs)."
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      with:
+        extra-conf: |
+          extra-experimental-features = nix-command flakes
+          access-tokens = github.com=${{ inputs.github-token }}
+          download-buffer-size = 134217728
+          eval-cache = true
+          http-connections = 50
+          max-substitution-jobs = 32
+          fsync-metadata = false
+          cores = 0
+          max-jobs = auto
+    - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+      if: inputs.cache == 'true'
+      with:
+        use-flakehub: false

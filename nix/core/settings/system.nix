@@ -111,7 +111,7 @@ in
       "net.ipv4.tcp_sack" = 1;
       "net.ipv4.tcp_slow_start_after_idle" = 0;
       "net.ipv4.tcp_syncookies" = 1;
-      "net.ipv4.tcp_timestamps" = 0;
+      "net.ipv4.tcp_timestamps" = 1; # tcp_tw_reuse and PAWS need timestamps; kernel default
       "net.ipv4.tcp_tw_reuse" = 1;
       "net.ipv4.tcp_window_scaling" = 1;
       "net.ipv4.tcp_wmem" = sysctlTcpBufferLimits;

@@ -24,9 +24,9 @@ in
   };
 
   # Arch installs rust tools under /usr/local/lib/rust/cargo/bin (zsh/20-dev.zsh points CARGO_HOME
-  # there once the directory exists). Keep it a real, user-writable directory so `cargo binstall
-  # cpz rmz` (installCargoBinTools) can land there, and link in only what the repo's units
-  # hardcode (herdr.service, atuin.service PATH).
+  # there once the directory exists). Keep it a real, user-writable directory so `cargo binstall`
+  # of other tools can land there, and link in only what the repo's units hardcode
+  # (herdr.service, atuin.service PATH).
   systemd.tmpfiles.rules = [
     "d /usr/local/lib/rust 0755 root root -"
     "d /usr/local/lib/rust/cargo 0755 ${username} users -"
@@ -34,10 +34,6 @@ in
     "L+ /usr/local/lib/rust/cargo/bin/herdr - - - - ${userBin}/herdr"
     "L+ /usr/local/lib/rust/cargo/bin/atuin - - - - ${userBin}/atuin"
   ];
-
-  # The home-manager activation runs as a system service with a minimal environment: give it the
-  # same CARGO_HOME zsh uses, so cpz/rmz land where PATH looks for them.
-  systemd.services."home-manager-${username}".environment.CARGO_HOME = "/usr/local/lib/rust/cargo";
 
   # arch/limits.conf: the PAM-session limits are in security.nix; this is the same default for
   # systemd-managed services (docker, k3s, ollama).

@@ -60,22 +60,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
-        with:
-          extra-conf: |
-            extra-experimental-features = nix-command flakes
-            accept-flake-config = true
-            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
-            download-buffer-size = 134217728
-            eval-cache = true
-            http-connections = 50
-            max-substitution-jobs = 32
-            fsync-metadata = false
-            cores = 0
-            max-jobs = auto
-      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
-        with:
-          use-flakehub: false
+      - uses: ./.github/actions/nix-setup
       - name: Check nixfmt formatting
         run: make nix/fmt/check
 
@@ -89,22 +74,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
-        with:
-          extra-conf: |
-            extra-experimental-features = nix-command flakes
-            accept-flake-config = true
-            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
-            download-buffer-size = 134217728
-            eval-cache = true
-            http-connections = 50
-            max-substitution-jobs = 32
-            fsync-metadata = false
-            cores = 0
-            max-jobs = auto
-      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
-        with:
-          use-flakehub: false
+      - uses: ./.github/actions/nix-setup
       - name: Evaluate all hosts
         # Evaluates each host's system derivation; STRICT turns evaluation warnings (renamed or
         # deprecated options after a nixpkgs bump) into failures.
@@ -122,22 +92,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
-        with:
-          extra-conf: |
-            extra-experimental-features = nix-command flakes
-            accept-flake-config = true
-            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
-            download-buffer-size = 134217728
-            eval-cache = true
-            http-connections = 50
-            max-substitution-jobs = 32
-            fsync-metadata = false
-            cores = 0
-            max-jobs = auto
-      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
-        with:
-          use-flakehub: false
+      - uses: ./.github/actions/nix-setup
       - name: Evaluate darwin host
         run: make nix/test/eval/darwin
 
@@ -151,22 +106,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
-        with:
-          extra-conf: |
-            extra-experimental-features = nix-command flakes
-            accept-flake-config = true
-            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
-            download-buffer-size = 134217728
-            eval-cache = true
-            http-connections = 50
-            max-substitution-jobs = 32
-            fsync-metadata = false
-            cores = 0
-            max-jobs = auto
-      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
-        with:
-          use-flakehub: false
+      - uses: ./.github/actions/nix-setup
       - name: nix flake check --no-build
         run: make nix/test/check
       - name: Lint (statix, deadnix)
@@ -194,22 +134,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
-        with:
-          extra-conf: |
-            extra-experimental-features = nix-command flakes
-            accept-flake-config = true
-            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
-            download-buffer-size = 134217728
-            eval-cache = true
-            http-connections = 50
-            max-substitution-jobs = 32
-            fsync-metadata = false
-            cores = 0
-            max-jobs = auto
-      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
-        with:
-          use-flakehub: false
+      - uses: ./.github/actions/nix-setup
       - name: Dry-run build for ${{ matrix.host }}
         run: make nix/test/dry-run NIX_HOST_NAME=${{ matrix.host }}
 
@@ -232,22 +157,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
-        with:
-          extra-conf: |
-            extra-experimental-features = nix-command flakes
-            accept-flake-config = true
-            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
-            download-buffer-size = 134217728
-            eval-cache = true
-            http-connections = 50
-            max-substitution-jobs = 32
-            fsync-metadata = false
-            cores = 0
-            max-jobs = auto
-      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
-        with:
-          use-flakehub: false
+      - uses: ./.github/actions/nix-setup
       - name: Dry-run build for darwin host
         run: make nix/test/dry-run/darwin
 
@@ -267,19 +177,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - uses: ./.github/actions/nix-setup
         with:
-          extra-conf: |
-            extra-experimental-features = nix-command flakes
-            accept-flake-config = true
-            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
-            download-buffer-size = 134217728
-            eval-cache = true
-            http-connections = 50
-            max-substitution-jobs = 32
-            fsync-metadata = false
-            cores = 0
-            max-jobs = auto
+          cache: "false"
       # magic-nix-cache-action@v13 crashed on macos-14 (ARM64) due to a libc++
       # ABI mismatch; skip it here and rely on Nix's own binary cache instead.
       - name: Build Darwin system
@@ -333,22 +233,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
-        with:
-          extra-conf: |
-            extra-experimental-features = nix-command flakes
-            accept-flake-config = true
-            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
-            download-buffer-size = 134217728
-            eval-cache = true
-            http-connections = 50
-            max-substitution-jobs = 32
-            fsync-metadata = false
-            cores = 0
-            max-jobs = auto
-      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
-        with:
-          use-flakehub: false
+      - uses: ./.github/actions/nix-setup
       - name: Build system closure for ${{ matrix.host }}
         run: make nix/test/build NIX_HOST_NAME=${{ matrix.host }}
 
@@ -388,7 +273,9 @@ jobs:
   # Builds a KVM-accelerated VM and boots it headlessly; passes when the
   # login prompt appears, confirming systemd and all services started cleanly.
   # tr excluded: its RAID/bond/NVIDIA modules don't resolve cleanly in QEMU.
-  # nixos-build being skipped on pull_request automatically skips this job too.
+  # It needs only dry-run, not nixos-build: it rebuilds the vmVariant closure itself and excludes tr,
+  # the slowest nixos-build host, so waiting for nixos-build only left it idle for ~5 minutes.
+  # KVM access is configured by the installer (nix-installer-action's `kvm` input defaults to true).
   #
   # timeout-minutes is 60: the VM closure differs from the host closure
   # nixos-build just made (vmVariant), so it is rebuilt here -- "Build VM image
@@ -400,7 +287,8 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    needs: [nixos-build]
+    if: github.event_name != 'pull_request'
+    needs: [dry-run]
     strategy:
       fail-fast: false
       matrix:
@@ -424,29 +312,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
-        with:
-          extra-conf: |
-            extra-experimental-features = nix-command flakes
-            accept-flake-config = true
-            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
-            download-buffer-size = 134217728
-            eval-cache = true
-            http-connections = 50
-            max-substitution-jobs = 32
-            fsync-metadata = false
-            cores = 0
-            max-jobs = auto
-      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
-        with:
-          use-flakehub: false
-      - name: Enable KVM access
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
-            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
+      - uses: ./.github/actions/nix-setup
       - name: Build VM image for ${{ matrix.host }}
         run: make nix/test/vm/build NIX_HOST_NAME=${{ matrix.host }}
 

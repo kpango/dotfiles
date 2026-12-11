@@ -112,8 +112,6 @@ in
         to = portMoshEnd;
       }
     ];
-    externalInterface = "wlan0";
-    extraCommands = "iptables -I INPUT -p udp -m udp --dport 32768:60999 -j ACCEPT";
   };
   # Bridge network configuration
   bridge = {

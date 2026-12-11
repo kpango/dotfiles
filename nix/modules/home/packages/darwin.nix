@@ -19,5 +19,5 @@
       reattach-to-user-namespace
     ]
   );
-  # cpz/rmz are installed for every host by installCargoBinTools in shared.nix.
+  # cpz/rmz come from nixpkgs' fuc, installed for every host in shared.nix.
 }

@@ -238,6 +238,10 @@
     # swarm-* hook/skill scripts (e.g. harness-record.sh) assume it exists.
     flock
     flamegraph
+    # cpz/rmz (cp/rm replacements preferred by zsh/04-aliases.zsh's _cp/_rm, Makefile.d/fuc.mk and the
+    # activation steps in dotfiles/shared.nix). nixpkgs builds both binaries; they used to be
+    # cargo-binstalled at activation, which needed crates.io access on every fresh host.
+    fuc
     fzf
     gawk
     gettext
@@ -316,32 +320,6 @@
     # the matching AUR package (zsh-patina-bin) for the desk host.
     zsh-patina
   ];
-
-  # cpz/rmz (cp/rm replacements preferred by zsh/04-aliases.zsh's _cp/_rm,
-  # Makefile.d/fuc.mk's CP/RM and the activation steps in dotfiles/shared.nix)
-  # have no nixpkgs package — dockers/rust.Dockerfile installs them via
-  # `cargo binstall`, so this mirrors that at activation time on every host. This is
-  # a deliberate exception to preferring prebuilt nixpkgs binaries (see the Rust
-  # section above): no nixpkgs package exists, and re-implementing them as custom
-  # crates.io-fetching derivations isn't worth it for two small tools. Uses nixpkgs'
-  # own cargo (not rustup's rustup-managed one) so this doesn't depend on a default
-  # toolchain being configured. Installs into binstall's default
-  # ${CARGO_HOME:-$HOME/.cargo}/bin, which is where dotfiles/shared.nix looks for
-  # them. Every consumer falls back to plain cp/rm, so a failure here (e.g. offline)
-  # is non-fatal — it only means the fallback is used until the next successful
-  # activation. Skipped once both are installed, so rebuilds stay offline-quiet;
-  # to update them, run `cargo binstall --force cpz rmz` by hand. stdenv.cc is on PATH because
-  # binstall falls back to `cargo install` when no prebuilt matches, which needs a linker (`cc`).
-  home.activation.installCargoBinTools = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    cargoBin="''${CARGO_HOME:-$HOME/.cargo}/bin"
-    if [ -x "$cargoBin/cpz" ] && [ -x "$cargoBin/rmz" ]; then
-      verboseEcho "installCargoBinTools: cpz/rmz already in $cargoBin"
-    else
-      $DRY_RUN_CMD env PATH="${pkgs.cargo-binstall}/bin:${pkgs.cargo}/bin:${pkgs.stdenv.cc}/bin:$PATH" \
-        cargo binstall --no-confirm --quiet cpz rmz \
-        || echo "installCargoBinTools: cpz/rmz install skipped (offline or binstall failed)" >&2
-    fi
-  '';
 
   # trail (@trailhq/trail-code) is npm-only, like dockers/tools.Dockerfile installs it.
   # A global npm install cannot target nodejs' own prefix (read-only Nix store), so use

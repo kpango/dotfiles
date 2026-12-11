@@ -106,11 +106,27 @@
 
       # ── Trackpad ─────────────────────────────────────────────────────────
       # system.defaults.trackpad writes both com.apple.AppleMultitouchTrackpad
-      # and com.apple.driver.AppleBluetoothMultitouch.trackpad, so these two keys
-      # are no longer repeated under CustomUserPreferences.
+      # and com.apple.driver.AppleBluetoothMultitouch.trackpad, so these keys are
+      # not repeated under CustomUserPreferences. The keys left there have no typed
+      # option, or the typed option is an enum whose intended value is not recorded
+      # (FirstClickThreshold, SecondClickThreshold, TrackpadCornerSecondaryClick,
+      # TrackpadThreeFingerTapGesture).
       trackpad = {
         TrackpadRightClick = true;
         TrackpadThreeFingerDrag = false;
+        Clicking = false;
+        DragLock = false;
+        Dragging = false;
+        ForceSuppressed = false;
+        TrackpadFourFingerHorizSwipeGesture = 2;
+        TrackpadFourFingerPinchGesture = 2;
+        TrackpadFourFingerVertSwipeGesture = 2;
+        TrackpadMomentumScroll = true;
+        TrackpadPinch = true;
+        TrackpadThreeFingerHorizSwipeGesture = 2;
+        TrackpadThreeFingerVertSwipeGesture = 2;
+        TrackpadTwoFingerDoubleTapGesture = true;
+        TrackpadTwoFingerFromRightEdgeSwipeGesture = 3;
       };
 
       # ── Spaces / screenshots ─────────────────────────────────────────────
@@ -221,49 +237,24 @@
         };
 
         "com.apple.AppleMultitouchTrackpad" = {
-          Clicking = false;
-          DragLock = false;
-          Dragging = false;
           FirstClickThreshold = true;
-          ForceSuppressed = false;
           SecondClickThreshold = true;
           TrackpadCornerSecondaryClick = false;
           TrackpadFiveFingerPinchGesture = 2;
-          TrackpadFourFingerHorizSwipeGesture = 2;
-          TrackpadFourFingerPinchGesture = 2;
-          TrackpadFourFingerVertSwipeGesture = 2;
           TrackpadHandResting = true;
           TrackpadHorizScroll = true;
-          TrackpadMomentumScroll = true;
-          TrackpadPinch = true;
           TrackpadScroll = true;
-          TrackpadThreeFingerHorizSwipeGesture = 2;
           TrackpadThreeFingerTapGesture = false;
-          TrackpadThreeFingerVertSwipeGesture = 2;
-          TrackpadTwoFingerDoubleTapGesture = true;
-          TrackpadTwoFingerFromRightEdgeSwipeGesture = 3;
           USBMouseStopsTrackpad = false;
           UserPreferences = true;
         };
         "com.apple.driver.AppleBluetoothMultitouch.trackpad" = {
-          Clicking = false;
-          DragLock = false;
-          Dragging = false;
           TrackpadCornerSecondaryClick = false;
           TrackpadFiveFingerPinchGesture = 2;
-          TrackpadFourFingerHorizSwipeGesture = 2;
-          TrackpadFourFingerPinchGesture = 2;
-          TrackpadFourFingerVertSwipeGesture = 2;
           TrackpadHandResting = true;
           TrackpadHorizScroll = true;
-          TrackpadMomentumScroll = true;
-          TrackpadPinch = true;
           TrackpadScroll = true;
-          TrackpadThreeFingerHorizSwipeGesture = 2;
           TrackpadThreeFingerTapGesture = false;
-          TrackpadThreeFingerVertSwipeGesture = 2;
-          TrackpadTwoFingerDoubleTapGesture = true;
-          TrackpadTwoFingerFromRightEdgeSwipeGesture = 3;
           USBMouseStopsTrackpad = false;
           UserPreferences = true;
         };
