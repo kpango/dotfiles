@@ -147,14 +147,18 @@
           ++ extraModules;
         };
 
-      # Instantiate nixpkgs with overlays and allowUnfree for a given system
-      mkPkgs =
+      # nixpkgs with overlays and allowUnfree, instantiated once per system and shared by every
+      # host (and the devShell) of that system: importing nixpkgs is the bulk of an evaluation, and
+      # five NixOS hosts plus darwin used to import it eight times.
+      pkgsFor = nixpkgs.lib.genAttrs [ settings.system.linux settings.system.darwin ] (
         system:
         import nixpkgs {
           inherit system;
           config.allowUnfree = true;
           overlays = import ./overlays;
-        };
+        }
+      );
+      mkPkgs = system: pkgsFor.${system};
 
     in
     {

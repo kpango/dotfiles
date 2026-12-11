@@ -22,6 +22,5 @@
     # Input devices
     # (NAME= is only valid for network interfaces; udev ignores it with a warning on input nodes.)
     KERNEL=="event*", MODE="0660", GROUP="input"
-    KERNEL=="uinput",                  GROUP="uinput", MODE="0660"
   '';
 }

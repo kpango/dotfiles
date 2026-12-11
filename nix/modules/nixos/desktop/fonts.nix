@@ -6,10 +6,8 @@
   fonts.packages = with pkgs; [
     nerd-fonts.hack
     noto-fonts
-    noto-fonts-color-emoji
-    noto-fonts-cjk-sans
-    # settings.fonts.monospace ("HackGen Console NF"): Arch gets it from ttf-hackgen.
-    hackgen-nf-font
+    # noto-fonts-color-emoji and noto-fonts-cjk-sans come from fonts.enableDefaultPackages; hackgen-nf-font
+    # (settings.fonts.monospace, "HackGen Console NF"; Arch gets it from ttf-hackgen) from core/common.nix.
   ];
   fonts.fontconfig.defaultFonts = {
     monospace = [
