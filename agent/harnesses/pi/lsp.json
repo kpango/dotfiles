@@ -1,0 +1,83 @@
+{
+  "idleTimeoutMs": 300000,
+  "servers": {
+    "gopls": {
+      "command": "gopls",
+      "args": ["-remote=auto", "-remote.listen.timeout=30m"],
+      "fileTypes": [".go", "go.mod", "go.work"],
+      "rootMarkers": ["go.work", "go.mod"],
+      "settings": {
+        "gopls": {
+          "staticcheck": true,
+          "analyses": {
+            "unusedparams": true,
+            "shadow": true
+          }
+        }
+      }
+    },
+    "rust-analyzer": {
+      "command": "rust-analyzer",
+      "args": [],
+      "fileTypes": [".rs"],
+      "rootMarkers": ["Cargo.toml"],
+      "capabilities": {
+        "flycheck": true,
+        "expandMacro": true
+      }
+    },
+    "clangd": {
+      "command": "clangd",
+      "args": [
+        "--background-index",
+        "--clang-tidy",
+        "--pch-storage=memory",
+        "--limit-results=100",
+        "--malloc-trim",
+        "-j=4"
+      ],
+      "fileTypes": [".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".hxx"],
+      "rootMarkers": ["compile_commands.json", "CMakeLists.txt", ".clangd"]
+    },
+    "bashls": {
+      "command": "bash-language-server",
+      "args": ["start"],
+      "fileTypes": [".sh", ".bash", ".zsh"],
+      "rootMarkers": [".git", "Makefile"]
+    },
+    "nix": {
+      "command": "nixd",
+      "fallbackCommand": "nil",
+      "args": [],
+      "fileTypes": [".nix"],
+      "rootMarkers": ["flake.nix", "default.nix", "shell.nix"]
+    },
+    "typescript": {
+      "command": "typescript-language-server",
+      "args": ["--stdio"],
+      "fileTypes": [
+        ".ts",
+        ".tsx",
+        ".mts",
+        ".cts",
+        ".js",
+        ".jsx",
+        ".mjs",
+        ".cjs"
+      ],
+      "rootMarkers": ["tsconfig.json", "jsconfig.json", "package.json", ".git"]
+    },
+    "pyright": {
+      "command": "pyright-langserver",
+      "args": ["--stdio"],
+      "fileTypes": [".py", ".pyi"],
+      "rootMarkers": [
+        "pyrightconfig.json",
+        "pyproject.toml",
+        "setup.py",
+        "requirements.txt",
+        ".git"
+      ]
+    }
+  }
+}
