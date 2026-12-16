@@ -1,0 +1,31 @@
+[Unit]
+Description=Daily SSoT Model Catalog Fetch & Pareto Optimization (Pi/Claude/AGY/Hermes)
+StartLimitIntervalSec=300s
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/go/src/github.com/kpango/dotfiles
+ExecStart=/usr/bin/python3 -I -B %h/go/src/github.com/kpango/dotfiles/agent/scripts/update-model-catalog.py --fetch --optimize --report
+Restart=on-failure
+RestartSec=30s
+TimeoutStartSec=120s
+Nice=10
+IOSchedulingClass=best-effort
+# Keep shared /tmp so _catalog_write_lock stays synchronized with manual CLI runs.
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+MemoryMax=512M
+CPUQuota=100%
+TasksMax=32
+Environment="PATH=/usr/bin:/usr/local/bin"
+UnsetEnvironment=PYTHONPATH PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE PYTHONINSPECT PYTHONEXECUTABLE PYTHONSAFEPATH PYTHONPLATLIBDIR PYTHONPYCACHEPREFIX PYTHONBREAKPOINT PYTHONWARNINGS PYTHONDEVMODE PYTHONHASHSEED PYTHONIOENCODING PYTHONUTF8 PYTHON_CONFIGURE_OPTS LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT LD_DEBUG LD_BIND_NOW LD_PROFILE
+StandardOutput=journal
+StandardError=journal
