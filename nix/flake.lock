@@ -79,11 +79,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797309538,
-        "narHash": "sha256-BTBgICJwC8sm87Q3+rTsh1GT7E7dwGR8j4NpeJqVwvU=",
+        "lastModified": 1797445831,
+        "narHash": "sha256-2l326GxWSlfRntWTcc7DddVzP1okfzV0/5Conx2LUw8=",
         "owner": "halfwhey",
         "repo": "nix-apple-container",
-        "rev": "91268bb6e3630db6d9adc1ea38c35ec26a3bca85",
+        "rev": "d60f8003ad96523bb70acf1205c2c22daefb0265",
         "type": "github"
       },
       "original": {
