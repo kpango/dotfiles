@@ -1,6 +1,6 @@
 # TDAD Task Template
 
-Use this template for each task in `docs/superpowers/plans/`. Fill ALL fields — no placeholders (TBD/TODO 禁止).
+Use this template for each task in `docs/plans/` (or `@fix_plan.md`). Fill ALL fields — no placeholders (TBD/TODO 禁止).
 
 ---
 

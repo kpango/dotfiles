@@ -372,7 +372,6 @@
     "command": "bash $HOME/.claude/statusline-command.sh"
   },
   "enabledPlugins": {
-    "superpowers@claude-plugins-official": true,
     "github@claude-plugins-official": true,
     "claude-mem@thedotmack": true,
     "clangd-lsp@claude-plugins-official": true,

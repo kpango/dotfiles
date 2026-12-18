@@ -1,15 +1,6 @@
 {
   "version": 2,
   "plugins": {
-    "superpowers@claude-plugins-official": [
-      {
-        "scope": "user",
-        "installPath": "$HOME/.claude/plugins/cache/claude-plugins-official/superpowers/latest",
-        "version": "latest",
-        "installedAt": "2026-01-01T00:00:00.000Z",
-        "lastUpdated": "2026-01-01T00:00:00.000Z"
-      }
-    ],
     "github@claude-plugins-official": [
       {
         "scope": "user",
