@@ -1,7 +1,7 @@
 # nix/images: the dev container images, built with Nix
 
 One Nix definition for NixOS, macOS and Docker. It replaces the Dockerfiles in `dockers/` under the same names
-(`kpango/<name>:nightly`): `base go rust k8s gcloud dart nim zig docker nix ollama vald tools dev`.
+(`kpango/<name>:nightly`): `base go rust k8s gcloud dart nim zig docker nix vald tools dev`.
 
 ## Where do I add a package?
 
@@ -35,14 +35,12 @@ environment, so they need `--impure`:
 
 ```sh
 IMAGE_VERSION=nightly IMAGE_REVISION=$(git rev-parse HEAD) IMAGE_CREATED=$(date -u +%FT%TZ) \
-  nix build --impure ./nix#image-ollama --print-out-paths
+  nix build --impure ./nix#image-nix --print-out-paths
 ```
 
 Without them (pure evaluation, `nix flake check`, the CI planner) the defaults are `nightly`, `unknown` and the epoch, so equal inputs
 give an equal image. Only the image config changes with them, never the profile, the customisation layer or the layer
 contents; the CI planner compares derivation paths in pure evaluation, which is why the revision does not default to `self.rev`.
-
-A registry push with `skopeo --format oci` converts the config and drops `Healthcheck` (ollama's); `docker load` keeps it.
 
 ## Layout (read an image like its Dockerfile)
 
@@ -93,4 +91,3 @@ Delete a line in `size/default.nix` to turn one off; each file says how.
 - base: the cross compilers `x86_64-linux-gnu-gcc` / `aarch64-linux-gnu-gcc`, `llvm-config` (the llvm dev output needs the static archives that `size/llvm.nix` removes).
 - docker: the docker:dind helpers `dind`, `dockerd-entrypoint`, `modprobe`; `docker-proxy` is in moby's libexec where dockerd finds it, not on PATH.
 - vald: the C API header `usearch.h` / `libusearch_c` (nixpkgs installs `include/usearch/` and `libusearch_sqlite`); faiss is static only.
-- ollama: the baked model (`ollama-entrypoint` pulls `$OLLAMA_MODEL` on first start).

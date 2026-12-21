@@ -101,7 +101,7 @@ After `nix/upgrade`, review and commit `nix/flake.lock`. Hyprland picks up the n
 
 ## Container images
 
-`nix build ./nix#image-<name>` (base go rust k8s gcloud dart nim zig docker nix ollama vald tools dev; x86_64-linux and
+`nix build ./nix#image-<name>` (base go rust k8s gcloud dart nim zig docker nix vald tools dev; x86_64-linux and
 aarch64-linux) builds the dev containers from the same definition as the hosts: common package groups from `core/`, the
 image's own tools from `images/<name>.nix`, and the same home-manager modules (`modules/home`) for the dotfiles. Host-only
 packages never reach an image and container-only packages never reach a host; `nix flake check` enforces it

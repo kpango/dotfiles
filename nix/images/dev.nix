@@ -64,7 +64,7 @@ let
       '';
 
   homeRel = lib.removePrefix "/" user.home;
-  # ollama and vald are separate containers; vald's libraries come in through tools
+  # vald is a separate container; its libraries come in through tools
   from = map (n: defs.${n}) [
     "base"
     "go"

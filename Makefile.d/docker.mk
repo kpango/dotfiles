@@ -16,8 +16,7 @@
 #   - OCI labels revision/version/created come from IMAGE_REVISION/IMAGE_VERSION/IMAGE_CREATED
 #     (variables.mk), which the flake reads with builtins.getEnv; hence nix build --impure below.
 #   - oci-mediatypes + zstd + force-compression -> skopeo --format oci --dest-compress-format zstd
-#     (the layers of the docker-archive are uncompressed, so every layer is compressed to zstd), except for
-#     DOCKER_V2S2_IMAGES, which trade that for keeping their HEALTHCHECK.
+#     (the layers of the docker-archive are uncompressed, so every layer is compressed to zstd).
 #   - tags docker.io/<user>/<name>:<ver> and ghcr.io/<owner>/<name>:<ver> -> HUB_REF and GHCR_REF.
 #   - provenance=min and the syft SBOM attestation -> DOCKER_EVIDENCE_DIR (digests + sbomnix SBOM),
 #     attested by actions/attest-build-provenance and actions/attest in .github/actions/docker.
@@ -26,9 +25,9 @@
 #     The multi-arch index made by docker/merge is not attested itself: attesting it would need
 #     id-token: write in the merge job as well, and each platform image inside it is attested.
 
-DOCKER_IMAGES ?= base go rust k8s gcloud dart nim zig docker nix ollama vald tools dev
+DOCKER_IMAGES ?= base go rust k8s gcloud dart nim zig docker nix vald tools dev
 ## images with no inter-image dependency; built in parallel once base exists
-DOCKER_TOOLCHAIN_IMAGES ?= go docker rust dart k8s nim gcloud zig nix ollama
+DOCKER_TOOLCHAIN_IMAGES ?= go docker rust dart k8s nim gcloud zig nix
 
 DOCKER_NIX_FLAKE ?= $(ROOTDIR)/nix
 DOCKER_NIX ?= nix
@@ -44,12 +43,6 @@ DOCKER_COMPRESSION_LEVEL ?= 3
 ## ghcr.digest, written by skopeo) and a CycloneDX SBOM of the image's Nix closure (sbom.cdx.json).
 ## CI sets it for pushing runs and attests those digests (see .github/actions/docker); empty = none.
 DOCKER_EVIDENCE_DIR ?=
-## images pushed as Docker schema 2 (gzip layers) instead of OCI (zstd layers). An OCI image config has no
-## HEALTHCHECK field, so skopeo --format oci drops it (checked: the docker-archive of the ollama image has
-## config.Healthcheck, the OCI copy has null, the v2s2 copy keeps it) while the old buildx build kept it.
-## Schema 2 cannot carry zstd layers, hence no zstd flags for these images. Empty the list to get
-## OCI + zstd for every image and lose the HEALTHCHECK.
-DOCKER_V2S2_IMAGES ?= ollama
 ## sbomnix pinned through the flake's nixpkgs lock like skopeo; reads the runtime closure of the image generator
 DOCKER_SBOMNIX ?= $(DOCKER_NIX) shell --inputs-from $(DOCKER_NIX_FLAKE) nixpkgs\#sbomnix --command sbomnix
 
@@ -98,7 +91,6 @@ docker/build/%:
 	 HUB_REF="docker.io/$(USER)/$*:$(DOCKER_TAG_VERSION)" \
 	 GHCR_REF="ghcr.io/$(GHCR_USER)/$*:$(DOCKER_TAG_VERSION)" \
 	 LEVEL="$(DOCKER_COMPRESSION_LEVEL)" \
-	 FORMAT="$(if $(filter $*,$(DOCKER_V2S2_IMAGES)),v2s2,oci)" \
 	 DATA_HOME="$(DOCKER_SKOPEO_DATA_HOME)" \
 	 EVIDENCE="$(DOCKER_EVIDENCE_DIR)" \
 	 SBOMNIX="$(DOCKER_SBOMNIX)" \
@@ -114,9 +106,8 @@ docker/build/%:
 		tmp=$$(mktemp -d); trap '"'"'$(RM) "$$tmp"'"'"' EXIT; \
 		"$$gen" > "$$tmp/image.tar"; \
 		if [ -n "$$EVIDENCE" ]; then mkdir -p "$$EVIDENCE"; fi; \
-		compress=""; if [ "$$FORMAT" = oci ]; then compress="--dest-compress-format zstd --dest-compress-level $$LEVEL"; fi; \
-		push() { $$SKOPEO --insecure-policy copy --retry-times 3 --format "$$FORMAT" \
-			$$compress --dest-precompute-digests \
+		push() { $$SKOPEO --insecure-policy copy --retry-times 3 --format oci \
+			--dest-compress-format zstd --dest-compress-level "$$LEVEL" --dest-precompute-digests \
 			$${EVIDENCE:+--digestfile "$$EVIDENCE/$$2"} \
 			"docker-archive:$$tmp/image.tar" "docker://$$1"; }; \
 		push "$$HUB_REF" hub.digest & p1=$$!; \

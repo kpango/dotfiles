@@ -60,7 +60,6 @@ let
     "zig"
     "docker"
     "nix"
-    "ollama"
     "vald"
     "tools"
     "dev"

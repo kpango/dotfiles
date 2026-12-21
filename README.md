@@ -151,7 +151,7 @@ profile, `terminfo.src`, and `install.sh`. Use `make mac/install`.
 Dockerized environments keep the host clean. They are built by Nix (`nix build ./nix#image-<name>`, streamed to a registry with skopeo) for amd64 and arm64 on native runners:
 
 - Base and development images: `base`, `dev`, `tools`, `docker`, `nix` (`env` is folded into `base`)
-- Language/tool environments: Go, Rust, Dart, Nim, Zig, Kubernetes (`k8s`), Google Cloud (`gcloud`), Ollama, Vald
+- Language/tool environments: Go, Rust, Dart, Nim, Zig, Kubernetes (`k8s`), Google Cloud (`gcloud`), Vald
 
 Image definitions live in `nix/images/<name>.nix` (see `nix/images/README.md` for where to add a package); `dockers/go.tools` still lists the Go tools synced at run time. Build helpers:
 `make docker/build/dev`, `make docker/load/dev`, `make docker/login`, `make docker/push`.

@@ -41,19 +41,6 @@ container_name="dev"
 container_version="nightly"
 image_name="$user_name/$container_name:$container_version"
 
-# Standalone Ollama server (model baked in, dockers/ollama.Dockerfile) — runs alongside
-# $container_name, not layered into it, so it can be recreated independently. devrun()
-# starts both (dev and ollama); devkill()
-# stops both. On Linux both containers use --network=host, so ollama is
-# always reachable at 127.0.0.1:11434 from the dev container (and the real host) with no
-# extra network setup. On macOS (apple/container) there's no host-network equivalent —
-# it lands on apple/container's `default` network instead, reachable from other
-# containers on that same network via `ollama.test:11434` (embedded DNS,
-# apple/container/docs/networking.md — requires macOS 26+ for container-to-container
-# DNS; on macOS 15 use `container inspect ollama` for its IP instead).
-ollama_container_name="ollama"
-ollama_image_name="$user_name/$ollama_container_name:$container_version"
-
 alias kpmove="cd $rcpath"
 
 # `container build` reads Dockerfile/Containerfile syntax the same way `docker build` does
@@ -71,55 +58,6 @@ alias kpbuild="kpmove&&container build --pull --file=$rcpath/Dockerfile -t $imag
 # `docker pull` — separate, incompatible local image caches, so the pull never actually fed
 # the run. Registry auth also differs from docker (`container` has no credsStore/credHelpers
 # support at all, github.com/apple/container#820 — use `container registry login` instead).
-
-# Shared macOS sidecar start/reuse step for the ollama and laya sidecars in the darwin
-# branch of devrun() below: running-check -> stale-container removal -> image pull ->
-# `container run -d`, with a WARNING (not a hard failure) if the run itself fails. The two
-# sidecars differ only in name/image and the parenthesized note on the "Starting ..." line,
-# which the caller passes in as <start_note> so each sidecar's echo output stays byte-identical
-# to what it was before this was factored out.
-_devrun_mac_sidecar() {
-	local name="$1" image="$2" start_note="$3"
-	if container list --format json 2>/dev/null | grep -q "\"id\"[[:space:]]*:[[:space:]]*\"$name\""; then
-		echo "Container '$name' is already running."
-		return 0
-	fi
-	if container inspect "$name" >/dev/null 2>&1; then
-		echo "Removing stale container '$name'"
-		container delete -f "$name" &>/dev/null || true
-	fi
-	echo "Pulling image: $image"
-	container image pull "$image"
-	echo "Starting $name ($start_note)"
-	if ! container run -d --name "$name" "$image"; then
-		echo "WARNING: failed to start '$name' — continuing without it" >&2
-	fi
-}
-
-# Shared Linux sidecar prepare step for the ollama and laya sidecars in the linux branch of
-# devrun() below: docker-inspect status check -> stale-container removal (with a "(status: X)"
-# echo) -> "Pulling image" echo, then `docker pull`. Returns 0 when the caller still needs to run
-# `docker run` for the sidecar, 1 when it's already running (nothing left to do). The actual
-# `docker run` invocation (GPU flags, env vars, CDI-vs-CPU retry) stays at each call site since
-# those differ per sidecar.
-_devrun_docker_sidecar_prepare() {
-	local name="$1" image="$2"
-	# NOT `status` — that's zsh's own read-only special parameter (holds the last command's
-	# exit code), so a `local status` here would fail with "read-only variable: status".
-	local _status
-	_status=$(docker inspect --format '{{.State.Status}}' "$name" 2>/dev/null)
-	if [[ "$_status" == "running" ]]; then
-		echo "Container '$name' is already running."
-		return 1
-	fi
-	if [[ -n "$_status" ]]; then
-		echo "Removing stale container '$name' (status: $_status)"
-		docker container rm -f "$name" &>/dev/null || true
-	fi
-	echo "Pulling image: $image"
-	docker pull "$image"
-	return 0
-}
 
 # Ensure all persistent Antigravity host directories and merged 0600 settings.json exist on the
 # host BEFORE devrun evaluates mount_specs (`[[ -e "$_host" ]]`). Without this, any missing path
@@ -211,12 +149,6 @@ devrun() {
 		# incidentally equals this) without inheriting the macOS host's unrelated numeric ids.
 		local container_uid=1000
 		local container_gid=1000
-
-		# Start (or confirm) the ollama sidecar before the dev container itself, so it's
-		# already reachable by the time devin's shell comes up. Same stale/running check
-		# idiom as the dev container below (`container list` running-only, `inspect` any).
-		_devrun_mac_sidecar "$ollama_container_name" "$ollama_image_name" \
-			"default network — reachable from '$container_name' at ollama.test:11434"
 
 		# Mirrors the Linux branch's stale-container handling below: `container list`
 		# (no --all) only shows running containers, `inspect` succeeds for any state.
@@ -436,23 +368,6 @@ devrun() {
 			# NixOS has no nvidia runtime hook: Docker 29 answers --gpus all with "AMD CDI spec not found".
 			# The CDI spec from hardware.nvidia-container-toolkit is addressed by device name instead.
 			[[ -f /etc/NIXOS ]] && gpu_option="--device=nvidia.com/gpu=all"
-		fi
-
-		# Start (or confirm) the ollama sidecar before the dev container's own stale-check/
-		# early-return below, so it comes up (or is reconfirmed) every devrun call regardless
-		# of whether the dev container itself was already running. --network=host (same as
-		# the dev container's run_cmd further down) means no extra network wiring is needed —
-		# it's reachable at 127.0.0.1:11434 from inside the dev container and the real host.
-		if _devrun_docker_sidecar_prepare "$ollama_container_name" "$ollama_image_name"; then
-			echo "Starting $ollama_container_name (network=host)"
-			if ! docker run -d \
-				$gpu_option \
-				--name "$ollama_container_name" \
-				--restart always \
-				--network=host \
-				"$ollama_image_name"; then
-				echo "WARNING: failed to start '$ollama_container_name' — continuing without it" >&2
-			fi
 		fi
 
 		# Remove any stale container (created/exited/dead) to avoid "name already in use" on retry.
@@ -736,8 +651,6 @@ devkill() {
 		if (($+commands[container])); then
 			container stop "$container_name" 2>/dev/null || true
 			container delete -f "$container_name" 2>/dev/null || true
-			container stop "$ollama_container_name" 2>/dev/null || true
-			container delete -f "$ollama_container_name" 2>/dev/null || true
 		fi
 		;;
 	*)

@@ -96,15 +96,11 @@ name:
   packages,
   env ? { },
   runAs ? "root",
-  workingDir ? home,
   entrypoint ? null,
   cmd ? [ "/usr/bin/zsh" ],
   extraCommands ? "",
   fakeRootCommands ? "",
   maxLayers ? 100,
-  exposedPorts ? { },
-  # healthcheck: a Docker HEALTHCHECK config attrset ({ Test, Interval, ... } in nanoseconds)
-  healthcheck ? null,
   # extra OCI labels on top of the common set below
   labels ? { },
   # nix and dev: use Nix inside the container (nix-conf.nix)
@@ -215,9 +211,8 @@ pkgs.dockerTools.streamLayeredImage {
       // env
     );
     User = runAs;
-    WorkingDir = workingDir;
+    WorkingDir = home;
     Cmd = cmd;
-    ExposedPorts = exposedPorts;
     Labels = {
       maintainer = "${settings.fullName} <${settings.email}>";
       "org.opencontainers.image.created" = created;
@@ -229,6 +224,5 @@ pkgs.dockerTools.streamLayeredImage {
     }
     // labels;
   }
-  // lib.optionalAttrs (entrypoint != null) { Entrypoint = entrypoint; }
-  // lib.optionalAttrs (healthcheck != null) { Healthcheck = healthcheck; };
+  // lib.optionalAttrs (entrypoint != null) { Entrypoint = entrypoint; };
 }

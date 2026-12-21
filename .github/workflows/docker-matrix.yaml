@@ -144,7 +144,7 @@ jobs:
         run: |
             set -euo pipefail
             # Heaviest first: matrix jobs start in this order when the concurrent-job limit queues some of them.
-            non_dev="rust tools go k8s gcloud base docker dart zig nim nix ollama vald"
+            non_dev="rust tools go k8s gcloud base docker dart zig nim nix vald"
 
             # An image is unchanged when its derivation path is identical on both architectures: Nix derivation
             # paths hash every input, so equal paths mean a bit-identical image already in the registry.
