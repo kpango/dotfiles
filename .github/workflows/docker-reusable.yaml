@@ -18,8 +18,12 @@ permissions: {}
 jobs:
   build:
     timeout-minutes: 180
+    # id-token and attestations are for the provenance and SBOM attestations of the pushed digest
+    # (.github/actions/docker); only this job gets them, the merge job and the top level do not.
     permissions:
+      attestations: write
       contents: read
+      id-token: write
       packages: write
     strategy:
       fail-fast: false

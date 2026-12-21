@@ -40,6 +40,7 @@ let
       defs
       inputs
       mkSpecialArgs
+      settings
       ;
     inherit (devenv) user;
     c = devenv.common;

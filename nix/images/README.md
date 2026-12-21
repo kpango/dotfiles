@@ -27,6 +27,23 @@ $(nix build ./nix#image-dev --print-out-paths) | skopeo copy docker-archive:/dev
 
 Flakes only see git-tracked files: `git add` new files first.
 
+### Labels, tag and image config
+
+Every image carries `maintainer` and `org.opencontainers.image.{title,source,url,revision,version,created}` (`tools` and `dev` also
+`image.authors`), as the buildx `--label` flags did. `revision`, `version` (= the image tag) and `created` come from the
+environment, so they need `--impure`:
+
+```sh
+IMAGE_VERSION=nightly IMAGE_REVISION=$(git rev-parse HEAD) IMAGE_CREATED=$(date -u +%FT%TZ) \
+  nix build --impure ./nix#image-ollama --print-out-paths
+```
+
+Without them (pure evaluation, `nix flake check`, the CI planner) the defaults are `nightly`, `unknown` and the epoch, so equal inputs
+give an equal image. Only the image config changes with them, never the profile, the customisation layer or the layer
+contents; the CI planner compares derivation paths in pure evaluation, which is why the revision does not default to `self.rev`.
+
+A registry push with `skopeo --format oci` converts the config and drops `Healthcheck` (ollama's); `docker load` keeps it.
+
 ## Layout (read an image like its Dockerfile)
 
 | File                         | What                                                                                              |

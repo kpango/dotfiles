@@ -80,6 +80,12 @@ runs:
         DOCKER_PUSH: ${{ inputs.docker_push }}
         DOCKER_ARCH_SUFFIX: ${{ inputs.suffix }}
         DOCKER_SKOPEO_DATA_HOME: ${{ runner.temp }}/skopeo-data
+        # Where a pushing build leaves the manifest digests and the SBOM that the attestation steps below
+        # read; empty for build-only and merge runs, which publish nothing and attest nothing.
+        DOCKER_EVIDENCE_DIR: ${{ inputs.operation == 'build' && inputs.docker_push == 'true' && format('{0}/image-evidence', runner.temp) || '' }}
+        # The label values the old buildx build set (org.opencontainers.image.revision and created; the
+        # version is exported from the computed tag below). The flake reads them through builtins.getEnv.
+        IMAGE_REVISION: ${{ github.sha }}
         EVENT_NAME: ${{ github.event_name }}
         EVENT_PATH: ${{ github.event_path }}
         GITHUB_REF_VAR: ${{ github.ref }}
@@ -102,6 +108,11 @@ runs:
         fi
 
         if [ "$OPERATION" == "build" ]; then
+          export IMAGE_VERSION="$VERSION"
+          # Commit time, not build time: the label stays identical for the same commit.
+          IMAGE_CREATED=$(TZ=UTC0 git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)
+          export IMAGE_CREATED
+
           # No max-jobs or substitution caps: the locally built derivations are single-threaded copy,
           # rewrite and UPX steps (nix build --dry-run: 8-88 per image), not compiles, so the 4 cores
           # and nix-setup's download settings are the limit, not memory.
@@ -119,3 +130,63 @@ runs:
             VERSION="$VERSION" \
             "$TARGET"
         fi
+
+    # Supply-chain evidence, pushing builds only. The job that runs this action must grant id-token: write
+    # and attestations: write (docker-reusable.yaml and its callers do, for the build job alone; the
+    # permissions stay {} at the top). It replaces the buildx provenance=min and syft SBOM attestations.
+    # skopeo wrote the manifest digest of each registry; one attestation covers both only if they agree.
+    - name: Read pushed image digest
+      id: digest
+      if: inputs.operation == 'build' && inputs.docker_push == 'true'
+      shell: bash
+      env:
+        EVIDENCE: ${{ runner.temp }}/image-evidence
+      run: |
+        set -euo pipefail
+        hub=$(cat "$EVIDENCE/hub.digest")
+        ghcr=$(cat "$EVIDENCE/ghcr.digest")
+        if ! [[ "$ghcr" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+          echo "::error::unexpected image digest '$ghcr'" >&2
+          exit 1
+        fi
+        if [ "$hub" != "$ghcr" ]; then
+          echo "::error::Docker Hub ($hub) and GHCR ($ghcr) digests differ; one attestation cannot cover both" >&2
+          exit 1
+        fi
+        echo "digest=$ghcr" >> "$GITHUB_OUTPUT"
+
+    # The SBOM is also kept as a plain artifact so it can be read without pulling attestations.
+    - name: Upload SBOM
+      if: inputs.operation == 'build' && inputs.docker_push == 'true'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: sbom-${{ inputs.image_name }}-${{ inputs.suffix }}
+        path: ${{ runner.temp }}/image-evidence/sbom.cdx.json
+        if-no-files-found: error
+        retention-days: 30
+
+    # Both registries hold the same digest (checked above), so one attestation is made per digest and pushed
+    # next to the image on ghcr.io only. GitHub keys its attestation store by digest, so
+    # gh attestation verify oci://docker.io/<user>/<name>:<tag> --repo <owner>/<repo> is expected to find it
+    # as well; that and pushing the attestation to Docker Hub itself were not exercised here.
+    # Storage records are off: they exist only for organization-owned repositories.
+    - name: Attest build provenance
+      if: inputs.operation == 'build' && inputs.docker_push == 'true'
+      uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      with:
+        subject-name: ghcr.io/${{ inputs.ghcr_user }}/${{ inputs.image_name }}
+        subject-digest: ${{ steps.digest.outputs.digest }}
+        push-to-registry: true
+        create-storage-record: false
+
+    # CycloneDX SBOM of the Nix runtime closure (sbomnix, see DOCKER_SBOMNIX in Makefile.d/docker.mk).
+    # actions/attest-sbom is deprecated in favour of actions/attest.
+    - name: Attest SBOM
+      if: inputs.operation == 'build' && inputs.docker_push == 'true'
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-name: ghcr.io/${{ inputs.ghcr_user }}/${{ inputs.image_name }}
+        subject-digest: ${{ steps.digest.outputs.digest }}
+        sbom-path: ${{ runner.temp }}/image-evidence/sbom.cdx.json
+        push-to-registry: true
+        create-storage-record: false

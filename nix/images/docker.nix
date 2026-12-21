@@ -39,5 +39,5 @@ in
       entrypoint
     ])
     ++ [ slimAliases ];
-  entrypoint = [ "/bin/docker-entrypoint" ];
+  # No ENTRYPOINT: docker.Dockerfile set none. dev.nix sets its own (dev.Dockerfile: ENTRYPOINT ["docker-entrypoint"]).
 }

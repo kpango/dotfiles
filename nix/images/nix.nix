@@ -15,4 +15,5 @@
       nix
     ]);
   nixConf = true; # /etc/nix/nix.conf with nix-command and flakes
+  cmd = [ "/bin/sh" ]; # nix.Dockerfile: CMD ["/bin/sh"]
 }

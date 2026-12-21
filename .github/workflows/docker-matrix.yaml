@@ -179,8 +179,12 @@ jobs:
   images:
     needs: changes
     if: ${{ needs.changes.outputs.images != '[]' }}
+    # A called workflow cannot hold more permissions than its caller: these are the build job's, including
+    # the attestation ones (see docker-reusable.yaml).
     permissions:
+      attestations: write
       contents: read
+      id-token: write
       packages: write
     strategy:
       fail-fast: false
@@ -197,7 +201,9 @@ jobs:
     needs: [changes, images]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.dev == 'true' }}
     permissions:
+      attestations: write
       contents: read
+      id-token: write
       packages: write
     uses: ./.github/workflows/docker-reusable.yaml
     with:

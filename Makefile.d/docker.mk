@@ -11,6 +11,20 @@
 #   make DOCKER_PUSH=true DOCKER_ARCH_SUFFIX=arm64 docker/build/go
 #                                              build + push docker.io/$(USER)/go:$(VERSION)-arm64
 #   make docker/load/dev                      build and load kpango/dev into the local Docker engine
+#
+# Parity with the old buildx build (git show 494c44d4:Makefile.d/docker.mk):
+#   - OCI labels revision/version/created come from IMAGE_REVISION/IMAGE_VERSION/IMAGE_CREATED
+#     (variables.mk), which the flake reads with builtins.getEnv; hence nix build --impure below.
+#   - oci-mediatypes + zstd + force-compression -> skopeo --format oci --dest-compress-format zstd
+#     (the layers of the docker-archive are uncompressed, so every layer is compressed to zstd), except for
+#     DOCKER_V2S2_IMAGES, which trade that for keeping their HEALTHCHECK.
+#   - tags docker.io/<user>/<name>:<ver> and ghcr.io/<owner>/<name>:<ver> -> HUB_REF and GHCR_REF.
+#   - provenance=min and the syft SBOM attestation -> DOCKER_EVIDENCE_DIR (digests + sbomnix SBOM),
+#     attested by actions/attest-build-provenance and actions/attest in .github/actions/docker.
+#     The old attestations lived in the image index; the new ones are GitHub attestations stored for the
+#     per-architecture manifest digest (and, for ghcr.io, pushed next to the image as a referrer).
+#     The multi-arch index made by docker/merge is not attested itself: attesting it would need
+#     id-token: write in the merge job as well, and each platform image inside it is attested.
 
 DOCKER_IMAGES ?= base go rust k8s gcloud dart nim zig docker nix ollama vald tools dev
 ## images with no inter-image dependency; built in parallel once base exists
@@ -26,6 +40,18 @@ DOCKER_SKOPEO ?= $(DOCKER_NIX) shell --inputs-from $(DOCKER_NIX_FLAKE) nixpkgs\#
 DOCKER_SKOPEO_DATA_HOME ?=
 ## zstd level for pushed layers: 3 is the fast default; raise it (e.g. 12) to trade CPU for smaller pulls
 DOCKER_COMPRESSION_LEVEL ?= 3
+## directory that receives the evidence of a push: the manifest digest per registry (hub.digest,
+## ghcr.digest, written by skopeo) and a CycloneDX SBOM of the image's Nix closure (sbom.cdx.json).
+## CI sets it for pushing runs and attests those digests (see .github/actions/docker); empty = none.
+DOCKER_EVIDENCE_DIR ?=
+## images pushed as Docker schema 2 (gzip layers) instead of OCI (zstd layers). An OCI image config has no
+## HEALTHCHECK field, so skopeo --format oci drops it (checked: the docker-archive of the ollama image has
+## config.Healthcheck, the OCI copy has null, the v2s2 copy keeps it) while the old buildx build kept it.
+## Schema 2 cannot carry zstd layers, hence no zstd flags for these images. Empty the list to get
+## OCI + zstd for every image and lose the HEALTHCHECK.
+DOCKER_V2S2_IMAGES ?= ollama
+## sbomnix pinned through the flake's nixpkgs lock like skopeo; reads the runtime closure of the image generator
+DOCKER_SBOMNIX ?= $(DOCKER_NIX) shell --inputs-from $(DOCKER_NIX_FLAKE) nixpkgs\#sbomnix --command sbomnix
 
 # Flake system of the image. DOCKER_ARCH_SUFFIX (amd64|arm64) selects it in CI; local runs follow the host.
 _DOCKER_ARCH = $(or $(DOCKER_ARCH_SUFFIX),$(shell uname -m))
@@ -72,25 +98,37 @@ docker/build/%:
 	 HUB_REF="docker.io/$(USER)/$*:$(DOCKER_TAG_VERSION)" \
 	 GHCR_REF="ghcr.io/$(GHCR_USER)/$*:$(DOCKER_TAG_VERSION)" \
 	 LEVEL="$(DOCKER_COMPRESSION_LEVEL)" \
+	 FORMAT="$(if $(filter $*,$(DOCKER_V2S2_IMAGES)),v2s2,oci)" \
 	 DATA_HOME="$(DOCKER_SKOPEO_DATA_HOME)" \
+	 EVIDENCE="$(DOCKER_EVIDENCE_DIR)" \
+	 SBOMNIX="$(DOCKER_SBOMNIX)" \
+	 IMAGE_REVISION="$(IMAGE_REVISION)" \
+	 IMAGE_VERSION="$(IMAGE_VERSION)" \
+	 IMAGE_CREATED="$(IMAGE_CREATED)" \
 	 bash -euo pipefail -c '\
-		gen=$$($$NIXCMD build --no-link --print-out-paths --no-update-lock-file $$NIXFLAGS "$$FLAKE#$$ATTR" | head -n1); \
+		export IMAGE_REVISION IMAGE_VERSION IMAGE_CREATED; \
+		gen=$$($$NIXCMD build --impure --no-link --print-out-paths --no-update-lock-file $$NIXFLAGS "$$FLAKE#$$ATTR" | head -n1); \
 		echo "built $$NAME: $$gen"; \
 		if [ "$$PUSH" != "true" ]; then echo "DOCKER_PUSH=$$PUSH: not pushing"; exit 0; fi; \
 		if [ -n "$$DATA_HOME" ]; then mkdir -p "$$DATA_HOME"; export XDG_DATA_HOME="$$DATA_HOME"; fi; \
 		tmp=$$(mktemp -d); trap '"'"'$(RM) "$$tmp"'"'"' EXIT; \
 		"$$gen" > "$$tmp/image.tar"; \
-		push() { $$SKOPEO --insecure-policy copy --retry-times 3 --format oci \
-			--dest-compress-format zstd --dest-compress-level "$$LEVEL" --dest-precompute-digests \
+		if [ -n "$$EVIDENCE" ]; then mkdir -p "$$EVIDENCE"; fi; \
+		compress=""; if [ "$$FORMAT" = oci ]; then compress="--dest-compress-format zstd --dest-compress-level $$LEVEL"; fi; \
+		push() { $$SKOPEO --insecure-policy copy --retry-times 3 --format "$$FORMAT" \
+			$$compress --dest-precompute-digests \
+			$${EVIDENCE:+--digestfile "$$EVIDENCE/$$2"} \
 			"docker-archive:$$tmp/image.tar" "docker://$$1"; }; \
-		push "$$HUB_REF" & p1=$$!; \
-		push "$$GHCR_REF" & p2=$$!; \
-		rc=0; wait $$p1 || rc=1; wait $$p2 || rc=1; exit $$rc'
+		push "$$HUB_REF" hub.digest & p1=$$!; \
+		push "$$GHCR_REF" ghcr.digest & p2=$$!; \
+		rc=0; wait $$p1 || rc=1; wait $$p2 || rc=1; [ $$rc -eq 0 ] || exit $$rc; \
+		if [ -n "$$EVIDENCE" ]; then (cd "$$EVIDENCE" && $$SBOMNIX "$$gen" --cdx sbom.cdx.json); fi'
 
 ## build one Nix image and load it into the local Docker engine (no registry access)
 docker/load/%:
 	@$(if $(filter $*,$(DOCKER_IMAGES)),,$(error unknown image '$*'; expected one of: $(DOCKER_IMAGES)))
-	@bash -euo pipefail -c 'gen=$$($(DOCKER_NIX) build --no-link --print-out-paths --no-update-lock-file $(DOCKER_NIX_OPTS) $(DOCKER_EXTRA_OPTS) "$(DOCKER_NIX_FLAKE)#packages.$(DOCKER_NIX_SYSTEM).image-$*" | head -n1); [ -n "$$gen" ]; "$$gen" | docker load'
+	@IMAGE_REVISION="$(IMAGE_REVISION)" IMAGE_VERSION="$(IMAGE_VERSION)" IMAGE_CREATED="$(IMAGE_CREATED)" \
+	 bash -euo pipefail -c 'export IMAGE_REVISION IMAGE_VERSION IMAGE_CREATED; gen=$$($(DOCKER_NIX) build --impure --no-link --print-out-paths --no-update-lock-file $(DOCKER_NIX_OPTS) $(DOCKER_EXTRA_OPTS) "$(DOCKER_NIX_FLAKE)#packages.$(DOCKER_NIX_SYSTEM).image-$*" | head -n1); [ -n "$$gen" ]; "$$gen" | docker load'
 
 ## merge amd64 and arm64 single-arch images into a multi-arch manifest for NAME
 docker/merge:

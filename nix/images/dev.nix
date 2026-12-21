@@ -92,8 +92,9 @@ in
       ]
     )
   );
-  runAs = user.name;
-  entrypoint = defs.docker.entrypoint;
+  runAs = user.name; # dev.Dockerfile: USER ${WHOAMI}
+  inherit (defs.tools) labels; # image.authors, inherited from FROM tools
+  entrypoint = [ "/bin/docker-entrypoint" ]; # built into the docker toolchain (docker.nix)
   maxLayers = 120;
   nixConf = true; # Nix is usable in dev like in the nix image (nix-conf.nix); the Dockerfile dev image had no nix.conf
 

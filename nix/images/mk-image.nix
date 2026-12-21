@@ -19,6 +19,27 @@ let
   homeRel = lib.removePrefix "/" home;
   uidgid = "${toString user.uid}:${toString user.gid}";
 
+  # Provenance labels and the image tag. CI passes real values with `nix build --impure` (builtins.getEnv reads
+  # nothing in pure evaluation, so the defaults below apply there):
+  #   IMAGE_VERSION   image tag and org.opencontainers.image.version  (default nightly)
+  #   IMAGE_REVISION  org.opencontainers.image.revision, the git commit   (default "unknown")
+  #   IMAGE_CREATED   org.opencontainers.image.created and the image config date, ISO 8601 / anything `date -d` reads
+  #                   (default: the epoch, like every other timestamp in the image, so equal inputs give equal images)
+  # They reach only the image config (baseJson), so the profile and the customisation layer derivations, and the
+  # layer contents, stay the same whatever their values. The revision deliberately does not default to self.rev: that
+  # would change every image on every commit, and the CI planner compares derivation paths in pure evaluation to find
+  # the images a commit really changes.
+  fromEnv =
+    var: default:
+    let
+      v = builtins.getEnv var;
+    in
+    if v == "" then default else v;
+  version = fromEnv "IMAGE_VERSION" "nightly";
+  revision = fromEnv "IMAGE_REVISION" "unknown";
+  created = fromEnv "IMAGE_CREATED" "1970-01-01T00:00:01Z";
+  repoUrl = "https://github.com/kpango/dotfiles";
+
   # First entry wins (dockers/dev.Dockerfile). The Nix profile itself is at /bin, /lib, ...
   # `nix profile install` (nix and dev images) adds its bin dir right after ~/.local/bin.
   mkPath =
@@ -75,12 +96,17 @@ name:
   packages,
   env ? { },
   runAs ? "root",
+  workingDir ? home,
   entrypoint ? null,
   cmd ? [ "/usr/bin/zsh" ],
   extraCommands ? "",
   fakeRootCommands ? "",
   maxLayers ? 100,
   exposedPorts ? { },
+  # healthcheck: a Docker HEALTHCHECK config attrset ({ Test, Interval, ... } in nanoseconds)
+  healthcheck ? null,
+  # extra OCI labels on top of the common set below
+  labels ? { },
   # nix and dev: use Nix inside the container (nix-conf.nix)
   nixConf ? false,
 }:
@@ -111,8 +137,9 @@ let
   gcRoots = pkgs.writeTextDir "share/image-gc-roots" (extraCommands + fakeRootCommands);
 in
 pkgs.dockerTools.streamLayeredImage {
-  name = "kpango/${name}";
-  tag = "nightly";
+  name = "${user.name}/${name}";
+  tag = version;
+  inherit created;
   inherit maxLayers;
   contents = [ profile ] ++ lib.optional nixConf gcRoots;
   # The Nix database holds the image's own store paths. /nix and /nix/store belong to the image user (single-user Nix,
@@ -188,13 +215,20 @@ pkgs.dockerTools.streamLayeredImage {
       // env
     );
     User = runAs;
-    WorkingDir = home;
+    WorkingDir = workingDir;
     Cmd = cmd;
     ExposedPorts = exposedPorts;
     Labels = {
       maintainer = "${settings.fullName} <${settings.email}>";
-      "org.opencontainers.image.source" = "https://github.com/kpango/dotfiles";
-    };
+      "org.opencontainers.image.created" = created;
+      "org.opencontainers.image.revision" = revision;
+      "org.opencontainers.image.source" = repoUrl;
+      "org.opencontainers.image.title" = "${user.name}/${name}";
+      "org.opencontainers.image.url" = repoUrl;
+      "org.opencontainers.image.version" = version;
+    }
+    // labels;
   }
-  // lib.optionalAttrs (entrypoint != null) { Entrypoint = entrypoint; };
+  // lib.optionalAttrs (entrypoint != null) { Entrypoint = entrypoint; }
+  // lib.optionalAttrs (healthcheck != null) { Healthcheck = healthcheck; };
 }
