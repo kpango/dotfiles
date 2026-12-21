@@ -25,6 +25,7 @@ let
       core
       size
       devenv
+      inputs
       ;
     inherit (devenv) user;
   };

@@ -95,15 +95,25 @@ in
   runAs = user.name;
   entrypoint = defs.docker.entrypoint;
   maxLayers = 120;
-  nixConf = true; # nix-command and flakes enabled, like the nix image (the Dockerfile dev image had no nix.conf)
+  nixConf = true; # Nix is usable in dev like in the nix image (nix-conf.nix); the Dockerfile dev image had no nix.conf
 
   extraCommands = ''
     h=${homeRel}
     cp -a --no-preserve=ownership ${agentHome}/${homeRel}/. "$h/"
+    # copies of store files are read-only (dirs too); the lines below add files to them
+    chmod -R u+w "$h"
     cp -rs --no-preserve=mode ${hm.config.home-files}/. "$h/"
     d=$h/go/src/github.com/kpango/dotfiles
     mkdir -p "$(dirname "$d")"
     cp -r --no-preserve=mode ${src} "$d"
+    # A git checkout, not a bare copy: `nix flake check` of nix/ needs the repo root (the `path:..` input) to be a git tree.
+    (
+      export HOME=$TMPDIR GIT_AUTHOR_DATE="@$SOURCE_DATE_EPOCH +0000" GIT_COMMITTER_DATE="@$SOURCE_DATE_EPOCH +0000"
+      cd "$d"
+      ${pkgs.git}/bin/git init -q -b main
+      ${pkgs.git}/bin/git add -A
+      ${pkgs.git}/bin/git -c user.name=${user.name} -c user.email=${user.name}@localhost commit -q -m "dotfiles snapshot of the image"
+    )
     # What `make dotfiles/install` places on a host and dev.Dockerfile installed by hand: HOME-level git files, herdr, the
     # tmux.conf.d fragments, and the tmux status scripts that modules/home/dotfiles/shared.nix copies to ~/.zcache.
     install -m 644 ${src}/gitattributes "$h/.gitattributes"

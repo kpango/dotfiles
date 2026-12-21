@@ -38,12 +38,25 @@ Flakes only see git-tracked files: `git add` new files first.
 | `home.nix`                   | home-manager container profile; dev evaluates `modules/home` unchanged with it (same zsh/tmux/git/helix as the hosts) |
 | `size/`                      | three image-only size hacks, one file each with WHY / HOW / REMOVE (below)                         |
 | `checks.nix`                 | `devenv-layers`                                                                                   |
+| `nix-conf.nix`               | nix.conf, registry pin and profile PATH for using Nix inside `nix` and `dev`                      |
 
 Folding decisions: `env.Dockerfile` is the user setup in `mk-image.nix` plus the tools in `base.nix`. `vald` is only what
 `vald.Dockerfile` builds (NGT, faiss, usearch). Toolchain images are standalone (minimal shell + their toolchain), not "FROM base";
 `tools` is base + AI CLIs/LSPs + vald; `dev` is the union. Rust keeps rustup as the front end (a baked nightly would need
 rust-overlay/fenix, a new input). `go.env` is installed as `~/.config/go/env` (the Dockerfile wrote into GOROOT, a read-only store
 path here). dev keeps `ENTRYPOINT docker-entrypoint` (docker:dind's behaviour) and `CMD /usr/bin/zsh`.
+
+## Using Nix inside `nix` and `dev`
+
+Single-user Nix, no daemon: `/nix` and `/nix/store` belong to kpango (the image's own store paths stay root's, because sudo refuses
+plugins that another user owns, so `nix-collect-garbage` only removes what you add), and the image's paths are registered in
+`/nix/var/nix/db` (`includeNixDB`), so `nix build`/`nix shell` reuse them instead of downloading. `/etc/nix/nix.conf` (see
+`nix-conf.nix`): flakes, cache.nixos.org + nix-community, `trusted-users`, `build-users-group =` and **`sandbox = false`**
+(plain `docker run` has no user namespaces; this is for the images only, hosts keep the sandbox). `nixpkgs` in the registry is
+pinned to this repo's `flake.lock` revision (fetched on first use, not stored in the image), `NIX_PATH=nixpkgs=flake:nixpkgs`.
+`nix profile` lives in `~/.local/state/nix` (`use-xdg-base-directories`) and its `bin` is on PATH. `share/image-gc-roots` lists
+the store paths that only the build scripts mention (home-manager files, the rustup link), so `nix-collect-garbage` keeps them.
+dev's `~/go/src/github.com/kpango/dotfiles` is a git checkout (one commit), which `nix flake check` of `nix/` needs.
 
 ## Size hacks (images only, `size/`)
 

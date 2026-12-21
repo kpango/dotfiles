@@ -1,32 +1,138 @@
-// Tailscale ACL policy template — structure only, no IPs.
-// Actual policy with host IPs lives in the private pass repo (tailscale-acl.hujson).
-// Apply via: https://login.tailscale.com/admin/acls
+// Tailscale ACL policy template — structure only, no host IPs.
+// The actual policy lives in the private pass repo (tailscale-acl.hujson); keep both in sync.
+// Apply via: https://login.tailscale.com/admin/acls  (see tailscale/CONTEXT.md for decisions D1..D5
+// and the staged migration; do NOT paste this over a tailnet whose devices are not tagged yet).
+//
+// Identity model (D2): devices are identified by tag, not by owner.
+//   tag:mesh   proart, tr, x1, p1, g2  — talk to each other in both directions
+//   (no tag)   iPad and Mac            — stay user-owned (autogroup:member) because an SSH "check" rule
+//                                        cannot have a tag as its source; they initiate only, nothing
+//                                        initiates to them. Every other device is tagged, so
+//                                        autogroup:member means exactly these two.
+//   tag:infra  udm-pro                 — reachable from every device; initiates to nothing
+// Tailscale ACLs are default-deny and a rule opens the connection direction src -> dst only
+// (replies on an accepted connection are allowed), so omitting a rule is the one-way guarantee.
 {
-  // "hosts": { ... }  → defined in pass repo with actual Tailscale IPs
+  "tagOwners": {
+    "tag:mesh":  ["autogroup:admin"],
+    "tag:infra": ["autogroup:admin"]
+  },
 
+  // Keep the servers' node keys from expiring. Tagging a device does not change its expiry setting,
+  // so this stays explicit instead of relying on the tag default. The iPad and Mac keep the default
+  // expiry, so a lost device stops working by itself.
   "nodeAttrs": [
     {
-      // Disable key expiry for all member devices
-      "target": ["autogroup:member"],
+      "target": ["tag:mesh", "tag:infra"],
       "attr":   ["noexpiry"]
     }
   ],
 
+  // Home-LAN subnets (D3): 10.0.0.0/24 Default, 10.0.1.0/29 WAN2 (NURO) device side, 10.0.3.0/26 Media.
+  // tr advertises 10.0.0.0/24 as a failover for udm-pro; both offer an exit node.
+  "autoApprovers": {
+    "routes": {
+      "10.0.0.0/24": ["tag:infra", "tag:mesh"],
+      "10.0.1.0/29": ["tag:infra"],
+      "10.0.3.0/26": ["tag:infra"]
+    },
+    "exitNode": ["tag:infra", "tag:mesh"]
+  },
+
   "acls": [
     {
+      // mesh <-> mesh (D2): all ports, both directions
+      "action": "accept",
+      "src":    ["tag:mesh"],
+      "dst":    ["tag:mesh:*"]
+    },
+    {
+      // mesh -> udm-pro (D1) and every LAN subnet + any exit node (D3)
+      "action": "accept",
+      "src":    ["tag:mesh"],
+      "dst": [
+        "tag:infra:*",
+        "10.0.0.0/24:*",
+        "10.0.1.0/29:*",
+        "10.0.3.0/26:*",
+        "autogroup:internet:*"
+      ]
+    },
+    {
+      // iPad / Mac -> mesh (D9): SSH, web, the dev ports of settings.network.firewall.tailnetTCPPorts
+      // and mosh (UDP 60000-61000; the range is also allowed for TCP, which no host opens).
+      // New services on a mesh host need their port added here.
       "action": "accept",
       "src":    ["autogroup:member"],
-      "dst":    ["autogroup:member:*"]
+      "dst":    ["tag:mesh:22,80,443,3000,8000,8080,8443,9999,60000-61000"]
+    },
+    {
+      // iPad / Mac -> udm-pro (D1); LAN + Media subnets and exit nodes only, NOT 10.0.1.0/29 (D3)
+      "action": "accept",
+      "src":    ["autogroup:member"],
+      "dst": [
+        "tag:infra:*",
+        "10.0.0.0/24:*",
+        "10.0.3.0/26:*",
+        "autogroup:internet:*"
+      ]
     }
   ],
 
+  // Tailscale SSH (D4/D6: accept between mesh hosts, check for the iPad; D5: root on udm-pro from
+  // mesh only). The mesh hosts have passwordless sudo (nix/modules/nixos/core/security.nix), so SSH as
+  // the login user is root in practice: the iPad, the device most likely to be lost, must re-authenticate.
+  // autogroup:self does not apply to tagged devices, so every rule names its tag.
   "ssh": [
     {
-      // accept (not "check") — no interactive approval required
       "action": "accept",
-      "src":    ["autogroup:member"],
-      "dst":    ["autogroup:self"],
+      "src":    ["tag:mesh"],
+      "dst":    ["tag:mesh"],
       "users":  ["autogroup:nonroot"]
+    },
+    {
+      // D6: IdP re-authentication (Google MFA) at least every 12 hours
+      "action":      "check",
+      "checkPeriod": "12h",
+      "src":         ["autogroup:member"],
+      "dst":         ["tag:mesh"],
+      "users":       ["autogroup:nonroot"]
+    },
+    {
+      // UDM Pro is operated as root (make unifi/sync). iPad is deliberately absent (D5).
+      "action": "accept",
+      "src":    ["tag:mesh"],
+      "dst":    ["tag:infra"],
+      "users":  ["root"]
+    }
+  ],
+
+  // Evaluated by Tailscale on every save: a failing test rejects the policy. Tests cannot name
+  // autogroup:member as a source, so the iPad/Mac side (user-owned) is covered by the Given/When/Then
+  // list in tailscale/CONTEXT.md instead of here.
+  "tests": [
+    {
+      "src":    "tag:mesh",
+      "accept": ["tag:mesh:22", "tag:infra:443", "10.0.0.1:443", "10.0.1.2:443", "10.0.3.10:443", "8.8.8.8:443"]
+    },
+    {
+      // udm-pro initiates to nothing (D1, D2)
+      "src":  "tag:infra",
+      "deny": ["tag:mesh:22"]
+    }
+  ],
+
+  "sshTests": [
+    {
+      "src":    "tag:mesh",
+      "dst":    ["tag:mesh"],
+      "accept": ["kpango"],
+      "deny":   ["root"]
+    },
+    {
+      "src":    "tag:mesh",
+      "dst":    ["tag:infra"],
+      "accept": ["root"]
     }
   ]
 }

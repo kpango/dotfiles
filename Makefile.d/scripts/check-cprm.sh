@@ -32,6 +32,7 @@ nix/images/dev.nix	cp -r --no-preserve=mode \$\{src\} "\$d"
 nix/images/dev.nix	cp \$\{src\}/go\.env
 nix/images/mk-image.nix	rm -f bin/sudo
 nix/images/mk-image.nix	cp \$\{pkgs\.sudo\}/bin/sudo bin/sudo
+nix/images/mk-image.nix	cp \$\{pkgs\.writeText "(nix\.conf|registry\.json)"
 nix/images/size/llvm.nix	cp -a \$\{drv\} \$out
 nix/images/size/upx.nix	cp -a \$\{drv\} \$out
 nix/images/size/wrappers.nix	cp -a \$\{drv\} \$out

@@ -10,14 +10,22 @@
   core,
   size,
   devenv,
+  inputs,
 }:
 
 let
   inherit (user) home;
+  nixUse = import ./nix-conf.nix { inherit lib inputs user; };
   homeRel = lib.removePrefix "/" home;
   uidgid = "${toString user.uid}:${toString user.gid}";
 
   # First entry wins (dockers/dev.Dockerfile). The Nix profile itself is at /bin, /lib, ...
+  # `nix profile install` (nix and dev images) adds its bin dir right after ~/.local/bin.
+  mkPath =
+    withNixProfile:
+    lib.concatStringsSep ":" (
+      lib.take 1 path ++ lib.optional withNixProfile nixUse.profileBin ++ lib.drop 1 path
+    );
   path = [
     "${home}/.local/bin"
     "/usr/local/bin"
@@ -31,7 +39,7 @@ let
 
   # EDITOR/VISUAL/PAGER/LESS are the values the NixOS shell init exports (core/devenv.nix).
   baseEnv = devenv.env // {
-    PATH = lib.concatStringsSep ":" path;
+    PATH = mkPath false;
     LANG = settings.locale;
     LC_ALL = settings.locale;
     LOCALE_ARCHIVE = "${core.locales}/lib/locale/locale-archive";
@@ -73,7 +81,7 @@ name:
   fakeRootCommands ? "",
   maxLayers ? 100,
   exposedPorts ? { },
-  # `nix` image only
+  # nix and dev: use Nix inside the container (nix-conf.nix)
   nixConf ? false,
 }:
 let
@@ -96,15 +104,35 @@ let
       "/share/git-core"
     ];
   };
+  # `nix-collect-garbage` deletes store paths that are unregistered or unrooted. The image database is built from the
+  # closure of `contents`, so the paths that only extraCommands/fakeRootCommands mention (home-manager files, the rustup
+  # toolchain link, ...) would be deleted and leave dangling symlinks. This file lists them (their text carries the
+  # references), which registers and roots them.
+  gcRoots = pkgs.writeTextDir "share/image-gc-roots" (extraCommands + fakeRootCommands);
 in
 pkgs.dockerTools.streamLayeredImage {
   name = "kpango/${name}";
   tag = "nightly";
   inherit maxLayers;
-  contents = [ profile ];
+  contents = [ profile ] ++ lib.optional nixConf gcRoots;
+  # The Nix database holds the image's own store paths. /nix and /nix/store belong to the image user (single-user Nix,
+  # below); the store paths themselves stay root's, because sudo refuses plugins and config that another user owns.
+  includeNixDB = nixConf;
 
   # Runs as the build user, in the image root.
   extraCommands = ''
+    # What the profile puts under etc/ (sudoers, sudo.conf, ...) is a symlink into the read-only store. Replace each
+    # file and directory this script writes to, never write through the link: a non-root build user cannot.
+    for d in etc/pam.d etc/sudoers.d etc/nix; do
+      if [ -L $d ]; then
+        t=$(readlink -f $d)
+        rm $d
+        mkdir -p $d
+        cp -r --no-preserve=mode "$t"/. $d/
+      fi
+    done
+    rm -f etc/passwd etc/group etc/nsswitch.conf etc/localtime etc/timezone etc/sudoers etc/pam.d/sudo \
+      etc/nix/nix.conf etc/nix/registry.json
     mkdir -p etc/pam.d etc/sudoers.d tmp var/tmp root run usr/local/bin usr/local/lib usr/local/include \
       usr/local/share home
     ln -s ../bin usr/bin
@@ -128,9 +156,9 @@ pkgs.dockerTools.streamLayeredImage {
     done
     mkdir -p ${homeRel}/{.config,.cache,.local/bin,.zcache,.data,go/bin}
     ${lib.optionalString nixConf ''
-      mkdir -p etc/nix
-      printf '%s\n' 'experimental-features = nix-command flakes' 'accept-flake-config = true' \
-        'max-jobs = auto' 'http-connections = 128' > etc/nix/nix.conf
+      mkdir -p etc/nix nix/store
+      install -m 644 ${pkgs.writeText "nix.conf" nixUse.conf} etc/nix/nix.conf
+      install -m 644 ${pkgs.writeText "registry.json" nixUse.registry} etc/nix/registry.json
     ''}
     ${extraCommands}
   '';
@@ -142,16 +170,23 @@ pkgs.dockerTools.streamLayeredImage {
     chmod 1777 tmp var/tmp
     chmod 0700 root
     chown -R ${uidgid} ${homeRel}
+    ${lib.optionalString nixConf "chown -R ${uidgid} nix"}
     if [ -e bin/sudo ]; then
       rm -f bin/sudo
-      cp ${pkgs.sudo}/bin/sudo bin/sudo
-      chmod 4755 bin/sudo
+      install -m 4755 ${pkgs.sudo}/bin/sudo bin/sudo
     fi
     ${fakeRootCommands}
   '';
 
   config = {
-    Env = lib.mapAttrsToList (n: v: "${n}=${v}") (baseEnv // env);
+    Env = lib.mapAttrsToList (n: v: "${n}=${v}") (
+      baseEnv
+      // lib.optionalAttrs nixConf {
+        PATH = mkPath true;
+        NIX_PATH = "nixpkgs=flake:nixpkgs";
+      }
+      // env
+    );
     User = runAs;
     WorkingDir = home;
     Cmd = cmd;

@@ -93,3 +93,7 @@
   other groups (direnv, kubecolor, duf, ...) in go; cargo-binstall in rust; pi in tools; `/etc/nix/nix.conf` in dev. `devenv-layers` also fails for a common package that
   is on no host (it belongs in an image file). Still not packaged (documented in images/README.md, nothing faked): llvm-config, nimgrep, docker-proxy on PATH, the dind helper scripts, cross gcc,
   usearch.h, npm-only AI CLIs.
+- **D11**: `nix` and `dev` can use Nix, not only evaluate it (`images/nix-conf.nix`, `mk-image.nix`): single-user store owned by the image user, database
+  pre-registered from the image closure, `sandbox = false` and no build users in the images' `/etc/nix/nix.conf` only (a plain `docker run` has no user namespaces;
+  hosts keep their sandbox), registry `nixpkgs` pinned to `flake.lock`, profile under `~/.local/state/nix`, build-script store paths rooted via `share/image-gc-roots`
+  so `nix-collect-garbage` cannot delete what the image's symlinks point to. No host file is touched.
