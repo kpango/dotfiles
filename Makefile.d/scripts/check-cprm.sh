@@ -24,6 +24,17 @@ zsh/04-aliases.zsh	alias cp='cp -r'
 zsh/04-aliases.zsh	alias rm='rm -rf'
 nix/hosts/tr/hardware/default.nix	cp \$\{\.\./acpi/DSDT\.aml
 Makefile.d/install.mk	cp -Rpn "\$\(2\)/\." "\$\(1\)/"
+# nix/images build scripts run inside the Nix build sandbox, where cpz/rmz do not exist
+nix/images/dev.nix	cp -r \$\{src\} src
+nix/images/dev.nix	cp -a --no-preserve=ownership \$\{agentHome\}
+nix/images/dev.nix	cp -rs --no-preserve=mode \$\{hm\.config\.home-files\}
+nix/images/dev.nix	cp -r --no-preserve=mode \$\{src\} "\$d"
+nix/images/dev.nix	cp \$\{src\}/go\.env
+nix/images/mk-image.nix	rm -f bin/sudo
+nix/images/mk-image.nix	cp \$\{pkgs\.sudo\}/bin/sudo bin/sudo
+nix/images/size/llvm.nix	cp -a \$\{drv\} \$out
+nix/images/size/upx.nix	cp -a \$\{drv\} \$out
+nix/images/size/wrappers.nix	cp -a \$\{drv\} \$out
 EOF
 )
 

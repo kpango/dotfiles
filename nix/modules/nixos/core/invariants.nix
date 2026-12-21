@@ -1,4 +1,9 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  settings,
+  ...
+}:
 
 # Decisions of the Arch -> Nix migration that must hold on every host. They are NixOS assertions, so a
 # change that breaks one fails evaluation (`make nix/test/eval`, `nix flake check`, nixos-rebuild)
@@ -12,6 +17,12 @@
     {
       assertion = !(builtins.elem 22 config.networking.firewall.allowedTCPPorts);
       message = "TCP 22 must not be open: there is no sshd (Tailscale SSH needs no inbound port).";
+    }
+    {
+      assertion = builtins.all (
+        p: !(builtins.elem p config.networking.firewall.allowedTCPPorts)
+      ) settings.network.firewall.tailnetTCPPorts;
+      message = "Development ports are tailnet-only: they must not be in the global networking.firewall.allowedTCPPorts (settings.network.firewall.tailnetTCPPorts, tailscale/CONTEXT.md D8).";
     }
     {
       assertion =

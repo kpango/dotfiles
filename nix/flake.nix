@@ -165,7 +165,7 @@
       # nixpkgs with overlays and allowUnfree, instantiated once per system and shared by every
       # host (and the devShell) of that system: importing nixpkgs is the bulk of an evaluation, and
       # five NixOS hosts plus darwin used to import it eight times.
-      pkgsFor = nixpkgs.lib.genAttrs [ settings.system.linux settings.system.darwin ] (
+      pkgsFor = nixpkgs.lib.genAttrs [ settings.system.linux settings.system.darwin "aarch64-linux" ] (
         system:
         import nixpkgs {
           inherit system;
@@ -174,6 +174,25 @@
         }
       );
       mkPkgs = system: pkgsFor.${system};
+
+      # Container images (nix/images): one Nix definition for the Docker image family that replaces
+      # dockers/*.Dockerfile. Built natively per architecture (CI runs one job per image per arch).
+      imageSystems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+      mkImages =
+        system:
+        import ./images {
+          inherit
+            inputs
+            settings
+            mkSpecialArgs
+            dotfilesPath
+            ;
+          inherit (nixpkgs) lib;
+          pkgs = mkPkgs system;
+        };
 
       nixosHosts = {
         p1.hostname = "thinkpad-p1-gen5";
@@ -222,11 +241,32 @@
       # Cheap per-host checks for `nix flake check`: every host's disko script must build (partitioning,
       # RAID, swap and label names are exactly what the installer runs). The toplevels are evaluated by
       # flake check itself and their invariants are modules/nixos/core/invariants.nix assertions.
-      checks.x86_64-linux = nixpkgs.lib.mapAttrs' (
-        name: _:
-        nixpkgs.lib.nameValuePair "disko-${name}"
-          self.nixosConfigurations.${name}.config.system.build.diskoScript
-      ) nixosHosts;
+      checks.x86_64-linux =
+        nixpkgs.lib.mapAttrs' (
+          name: _:
+          nixpkgs.lib.nameValuePair "disko-${name}"
+            self.nixosConfigurations.${name}.config.system.build.diskoScript
+        ) nixosHosts
+        // {
+          # core/devenv-common.nix / devenv-host.nix layers vs the container-only lists in images/<name>.nix.
+          devenv-layers =
+            let
+              images = mkImages settings.system.linux;
+              hostConfigs = map (h: self.nixosConfigurations.${h}.config) (builtins.attrNames nixosHosts) ++ [
+                self.darwinConfigurations.mac.config
+              ];
+            in
+            import ./images/checks.nix {
+              pkgs = mkPkgs settings.system.linux;
+              inherit (nixpkgs) lib;
+              inherit (images) devenv;
+              imageSets = images.sets;
+              hostPackageLists = nixpkgs.lib.concatMap (cfg: [
+                cfg.environment.systemPackages
+                cfg.home-manager.users.${username}.home.packages
+              ]) hostConfigs;
+            };
+        };
 
       # Add standard formatter (nixfmt; the old nixfmt-rfc-style name is a deprecated alias)
       formatter = nixpkgs.lib.genAttrs [
@@ -238,7 +278,11 @@
       # (see overlays/default.nix for why each local copy was dropped). The one output is disko's
       # CLI, re-exported at the version flake.lock pins so `make nix/install/nixos` can `nix run` it
       # from the installer ISO without a second, unpinned fetch.
-      packages.x86_64-linux.disko = disko.packages.x86_64-linux.disko;
+      # The container images (packages.<system>.image-<name>, see images/default.nix) come first.
+      packages = nixpkgs.lib.recursiveUpdate (nixpkgs.lib.genAttrs imageSystems (
+        system:
+        nixpkgs.lib.mapAttrs' (n: v: nixpkgs.lib.nameValuePair "image-${n}" v) (mkImages system).images
+      )) { x86_64-linux.disko = disko.packages.x86_64-linux.disko; };
 
       # Development shells for repository management
       devShells = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-darwin" ] (

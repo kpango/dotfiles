@@ -20,4 +20,4 @@ include Makefile.d/help.mk
 
 .PHONY: help all
 
-all: docker/build/dev docker/login docker/push docker/profile git/push
+all: docker/login docker/push docker/profile git/push

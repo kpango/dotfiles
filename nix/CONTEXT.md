@@ -58,3 +58,38 @@
   壊れた場合は overlay 側で個別対処する。
 - **Non-Goals**: golangci-lint 以外の Go 系ツール(`go-tools`, `gopls`, `delve`, `errcheck` 等)の
   builder 結合方式の変更は本節のスコープ外。必要になった場合は個別に検討する。
+
+## 5. Decisions: shared dev environment and container images
+
+- **D1**: `nix/core/devenv.nix` is the single source of truth for the dev environment: identity/env constants and the named package
+  groups. `modules/home/packages/{shared,linux,darwin}.nix` and the NixOS/darwin system modules (`core/programs.nix`, `core/system.nix`,
+  `desktop/workstation-packages.nix`, `darwin/applications.nix`) consume it; they no longer carry package lists. Invariant-1 still holds
+  (usage only, no version pins).
+- **D2**: Three layers that must stay apart. *common* = only tools a host already uses that a Dockerfile also installs (`devenv.common*`);
+  *host-only* = `devenv.host`; *container-only* = the package lists inside `images/<name>.nix` (consumed by `image-*` outputs only; originally `images/groups.nix`, see D8). Do not widen *common* to unify.
+- **D3**: Host package sets are unchanged by this refactor: the sorted `outPath` lists of `environment.systemPackages` and
+  `home.packages` are identical to the pre-refactor tree for p1/x1/g2/proart/tr/mac. Only the list order differs, so the
+  `home-manager-path` / `system-path` buildEnv derivation hashes changed.
+- **D4**: `checks.x86_64-linux.devenv-layers` fails the flake check when a container-only package is on a host or a host-only package is in an image.
+  Do not relax it by moving a package into *common* unless a host really uses it.
+- **D5**: Images reuse `modules/home` unchanged (evaluated with `isLinux = false`, i.e. no desktop applications / systemd user units / Wayland
+  files, plus `images/home.nix`); the container-specific plumbing (users, sudo, /.dockerenv, locale, tz) lives in `images/mk-image.nix` only.
+- **D6**: Images use llvmPackages_23 (tinygo/rustc already bring it); hosts keep nixpkgs' default clang. Revisit when nixpkgs' default LLVM
+  reaches 23. `overlays/default.nix` gained an aarch64-linux hadolint asset (hash of the upstream v2.15.1 release) for the aarch64 images.
+- **D7**: Image-only size reductions (never on hosts): static LLVM/clang archives dropped from the images' `lib` outputs with dependents rewritten,
+  ripgrep-all/t-rec helpers (ffmpeg, pandoc) dropped from the wrapper PATH, selected large Go tools packed with UPX, trimmed locale archive.
+  See images/README.md for the exact lists and the trade-offs. A new tool that references one of the rewritten LLVM/rustc/cargo paths must be added
+  to the rewrite chain (`spec` in images/size/llvm.nix), or the unslimmed original lands in the closure as a duplicate.
+- **D8**: Image code is one file per image (`images/<name>.nix`, read like the Dockerfile it replaces) plus `mk-image.nix` (plumbing),
+  `core.nix` (shell minimum) and `size/` (the D7 hacks, one file each with WHY/HOW/REMOVE). The container-only layer of D2 is now the package lists inside
+  those image files (`images/groups.nix` no longer exists); the common/host groups live in `core/devenv-common.nix` and `core/devenv-host.nix`.
+  `checks.nix` derives "container-only" as every image package that is not common, and checks all five NixOS hosts plus the Mac.
+- **D9**: Behaviour fixes made while simplifying (everything else is unchanged, verified by comparing image closures): the toolchain images now carry
+  bash (`/bin/sh`) and, for go and rust, mold (rust.Dockerfile's RUSTFLAGS use `-fuse-ld=mold`); the old name-matching helper silently skipped both.
+  `go-tools-sync` reads the list from a store path (it is also correct in the go image now).
+- **D10**: Parity with the Dockerfiles, checked per binary by running each built image as user kpango (version/help exit 0 plus build/link/tmux/git/nix workflows).
+  Fixes found that way: shellcheck, lua5.4/luac5.4 names, OpenMP and OpenBLAS headers/libs and python yaml+setuptools in base; gcc for nim (CC=gcc, the Dockerfile's
+  /usr/bin/clang is not there); usearch lib/dev outputs in vald; kubectl-krew/-lint/-fwd, docker-slim/mint, sg aliases; dockfmt; the go.tools entries nixpkgs ships under
+  other groups (direnv, kubecolor, duf, ...) in go; cargo-binstall in rust; pi in tools; `/etc/nix/nix.conf` in dev. `devenv-layers` also fails for a common package that
+  is on no host (it belongs in an image file). Still not packaged (documented in images/README.md, nothing faked): llvm-config, nimgrep, docker-proxy on PATH, the dind helper scripts, cross gcc,
+  usearch.h, npm-only AI CLIs.

@@ -90,13 +90,18 @@ in
     allowedTCPPorts = [
       portHTTP
       portHTTPS
+      portSteamRemotePlayTCP1
+      portSteamRemotePlayTCP2
+    ];
+    # Development servers: reachable over the tailnet only (tailscale0), not from the LAN. The tailnet
+    # ACL (tailscale/acl.hujson.tmpl) decides who may use them. Containers on docker0/cbr0 do not
+    # match this and need their own rule if they must reach a host dev port.
+    tailnetTCPPorts = [
       portDev3000
       portDev8000
       portDev8080
       portDev8443
       portDev9999
-      portSteamRemotePlayTCP1
-      portSteamRemotePlayTCP2
     ];
     allowedUDPPorts = [
       portSteamRemotePlayUDP1

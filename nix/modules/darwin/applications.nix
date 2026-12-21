@@ -1,5 +1,13 @@
-{ pkgs, ... }:
+{
+  pkgs,
+  lib,
+  settings,
+  ...
+}:
 
+let
+  devenv = import ../../core/devenv.nix { inherit pkgs lib settings; };
+in
 {
   # GUI applications, formerly Homebrew casks (see core/settings.nix).
   #
@@ -24,13 +32,5 @@
   #
   # These apps self-update on macOS, but /nix/store is read-only, so their
   # updaters will fail. Updates come from `make nix/update` + `nix-update`.
-  environment.systemPackages = with pkgs; [
-    discord
-    ghostty-bin
-    google-chrome
-    slack
-    tailscale
-    vscode
-    zoom-us
-  ];
+  environment.systemPackages = devenv.host.darwinApps;
 }

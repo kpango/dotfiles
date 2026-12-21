@@ -1,0 +1,66 @@
+# nix/images: the dev container images, built with Nix
+
+One Nix definition for NixOS, macOS and Docker. It replaces the Dockerfiles in `dockers/` under the same names
+(`kpango/<name>:nightly`): `base go rust k8s gcloud dart nim zig docker nix ollama vald tools dev`.
+
+## Where do I add a package?
+
+| The tool is...                                                    | Add it to                                              | Visible on        |
+| ----------------------------------------------------------------- | ------------------------------------------------------ | ----------------- |
+| used by hosts AND was in a Dockerfile (go, kubectl, ripgrep, ...) | a group in `core/devenv-common.nix` (`common`)         | hosts and images  |
+| only in a Dockerfile (zig, trivy, cargo-binstall tools, ...)      | the `nix/images/<name>.nix` of the image it belongs to | that image + dev  |
+| only on hosts (desktop, hardware, neovim, nmap, ...)              | `core/devenv-host.nix`                                 | hosts only        |
+| installed on hosts by a NixOS option (docker, sudo, git, ...)     | `commonOther.byModule` in `core/devenv-common.nix`    | (registry only)   |
+
+The flake check `devenv-layers` (`nix flake check`) fails if a container-only package shows up in a host package list
+(all five NixOS hosts and the Mac) or a host-only package in an image. `dev` takes the union of the other images, so a tool added
+to `k8s.nix` is in `kpango/k8s` and `kpango/dev`.
+
+## Use
+
+`packages.<system>.image-<name>` for x86_64-linux and aarch64-linux. Each output is a generator script:
+
+```sh
+$(nix build ./nix#image-dev --print-out-paths) | docker load
+$(nix build ./nix#image-dev --print-out-paths) | skopeo copy docker-archive:/dev/stdin docker://docker.io/kpango/dev:nightly-amd64
+```
+
+Flakes only see git-tracked files: `git add` new files first.
+
+## Layout (read an image like its Dockerfile)
+
+| File                         | What                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| `<name>.nix` (14)            | one image: its packages, env, entrypoint and the tools that exist only there                       |
+| `default.nix`                | wires the 14 files together (`defs`), returns `images`                                           |
+| `mk-image.nix`               | the plumbing every image has: user kpango (1000), NOPASSWD sudo, `/.dockerenv`, TZ/LANG/TERM, PATH, layers |
+| `core.nix`                   | shell minimum + C toolchain that every image carries; the trimmed locale                           |
+| `home.nix`                   | home-manager container profile; dev evaluates `modules/home` unchanged with it (same zsh/tmux/git/helix as the hosts) |
+| `size/`                      | three image-only size hacks, one file each with WHY / HOW / REMOVE (below)                         |
+| `checks.nix`                 | `devenv-layers`                                                                                   |
+
+Folding decisions: `env.Dockerfile` is the user setup in `mk-image.nix` plus the tools in `base.nix`. `vald` is only what
+`vald.Dockerfile` builds (NGT, faiss, usearch). Toolchain images are standalone (minimal shell + their toolchain), not "FROM base";
+`tools` is base + AI CLIs/LSPs + vald; `dev` is the union. Rust keeps rustup as the front end (a baked nightly would need
+rust-overlay/fenix, a new input). `go.env` is installed as `~/.config/go/env` (the Dockerfile wrote into GOROOT, a read-only store
+path here). dev keeps `ENTRYPOINT docker-entrypoint` (docker:dind's behaviour) and `CMD /usr/bin/zsh`.
+
+## Size hacks (images only, `size/`)
+
+| File            | What it does                                                                                               | Cost                                                  |
+| --------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `llvm.nix`      | one LLVM 23 instead of 21 + 23; drops the static `.a` archives of clang/llvm (-1.3 GiB in dev)            | cannot link against LLVM itself                       |
+| `wrappers.nix`  | ripgrep-all and t-rec lose the ffmpeg/pandoc helpers their wrappers put on PATH (-1.3 GiB each)           | rga reads no docx/epub/media, t-rec writes no mp4      |
+| `upx.nix`       | `upx -9` on big static Go tools (k9s, trivy, helm, kubectl, ...)                                           | ~150 ms per start, minutes of build, little gz gain    |
+
+Delete a line in `size/default.nix` to turn one off; each file says how.
+
+## Not packaged in nixpkgs (nothing is faked)
+
+- go.tools: see the end of `go.nix`; `go-tools-sync` installs the whole `dockers/go.tools` list at run time.
+- rust: `cargo-asm` (`cargo-show-asm` is shipped), `kdash`, `leaf`, the baked nightly toolchain. k8s: `kubebox`, `kubectl-rolesum`. nim: `nimgrep`.
+- tools: `@byterover/cipher`, `@google/jules`, `@trailhq/trail-code` (npm only; the `trail` shim from `make claude/docker/install` in dev needs it). dev: the hermes installer, `tmux-pane-info`.
+- base: the cross compilers `x86_64-linux-gnu-gcc` / `aarch64-linux-gnu-gcc`, `llvm-config` (the llvm dev output needs the static archives that `size/llvm.nix` removes).
+- docker: the docker:dind helpers `dind`, `dockerd-entrypoint`, `modprobe`; `docker-proxy` is in moby's libexec where dockerd finds it, not on PATH.
+- vald: the C API header `usearch.h` / `libusearch_c` (nixpkgs installs `include/usearch/` and `libusearch_sqlite`); faiss is static only.
+- ollama: the baked model (`ollama-entrypoint` pulls `$OLLAMA_MODEL` on first start).
