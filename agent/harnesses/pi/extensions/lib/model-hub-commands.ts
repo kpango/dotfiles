@@ -567,7 +567,7 @@ export function inferSandwichPhase(recentTools: string[], promptText?: string): 
 
 export function computeReasoningSandwichLevel(phase: SandwichPhase, modelId: string): ThinkingLevel {
   const m = modelId.toLowerCase();
-  if (/haiku|flash|hydrogen|gpt-oss|lfm2|deepseek|qwen2\.5/.test(m) || /\b(?:mini|nano|smol|tiny)\b/.test(m)) {
+  if (/haiku|flash|hydrogen|gpt-oss|deepseek|qwen2\.5/.test(m) || /\b(?:mini|nano|smol|tiny)\b/.test(m)) {
     if (phase === "verify") return "high";
     if (phase === "plan") return "medium";
     return "low";

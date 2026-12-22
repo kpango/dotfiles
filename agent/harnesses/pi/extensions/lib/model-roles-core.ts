@@ -250,15 +250,6 @@ export const KNOWN_THINKING_MAPS: Record<string, Record<string, string | null>> 
     xhigh: null,
     max: null,
   },
-  "local/lfm2-1.2b": {
-    off: "off",
-    minimal: null,
-    low: null,
-    medium: null,
-    high: null,
-    xhigh: null,
-    max: null,
-  },
 };
 
 function canonicalCatalogKey(provider?: string, id?: string): string | undefined {

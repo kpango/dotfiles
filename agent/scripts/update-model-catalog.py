@@ -54,7 +54,6 @@ PROVIDER_HARNESS_HOSTING = {
     "antigravity-cli": {"pi", "agy", "hermes"},
     "opencode-go": {"pi", "hermes"},
     "typesafe": {"pi"},
-    "local": {"pi"},
 }
 # Harnesses whose model list is a closed set verified out-of-band (`agy models`): feeds never extend it.
 CLOSED_HARNESSES = ("agy",)
@@ -949,8 +948,6 @@ def _infer_family(model_key: str) -> str:
         return "qwen"
     if "kimi" in low or "moonshot" in low:
         return "moonshot"
-    if low.startswith("local/"):
-        return "local"
     return model_key.split("/", 1)[0] if "/" in model_key else "unknown"
 
 
@@ -1703,7 +1700,7 @@ def optimize_catalog(catalog: dict, *, today: dt.date | None = None) -> list[dic
                 is_inactive, _ = _is_model_retired_or_sunset(meta, today=ref_today)
                 if is_inactive:
                     continue
-                if meta.get("auxiliary_role_only") or meta.get("local_fallback_only"):
+                if meta.get("auxiliary_role_only"):
                     continue
                 if harness not in (meta.get("harness_support") or []):
                     continue

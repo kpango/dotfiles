@@ -91,8 +91,7 @@
     "opusplan": "Medium",
     "quick": "Low",
     "deep": "XHigh",
-    "ultrabrain": "Max",
-    "local": "Low"
+    "ultrabrain": "Max"
   },
   "consensus_models": [
     {
@@ -473,34 +472,6 @@
         "coding": 50.0,
         "reasoning": 60.0,
         "speed": 98.0
-      },
-      "status": "active",
-      "source": "curated"
-    },
-    "local/lfm2-1.2b": {
-      "provider": "local",
-      "model_id": "lfm2-1.2b",
-      "family": "local",
-      "display_name": "LFM2 1.2B (Local Tiny/Memory)",
-      "harness_support": ["pi"],
-      "eligible_tiers": [],
-      "auxiliary_role_only": true,
-      "local_fallback_only": true,
-      "reasoning": false,
-      "context_window": 32768,
-      "max_output_tokens": 4096,
-      "compaction_threshold": null,
-      "pricing": {
-        "input_per_1m": 0.0,
-        "output_per_1m": 0.0,
-        "cache_read_per_1m": 0.0,
-        "cache_write_per_1m": 0.0,
-        "subscription_included": true
-      },
-      "scores": {
-        "coding": 40.0,
-        "reasoning": 40.0,
-        "speed": 99.0
       },
       "status": "active",
       "source": "curated"
@@ -2197,8 +2168,8 @@
       "fast": "opencode-go/deepseek-v4.1-flash:low",
       "review": "openai/gpt-6.2-astra:xhigh",
       "judge": "typesafe/jev",
-      "tiny": "local/lfm2-1.2b",
-      "memory": "local/lfm2-1.2b"
+      "tiny": "opencode-go/deepseek-v4.1-flash:low",
+      "memory": "opencode-go/deepseek-v4.1-flash:low"
     },
     "retry_fallbackChains": {
       "default": [
