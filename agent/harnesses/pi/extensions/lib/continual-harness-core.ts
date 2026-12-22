@@ -983,7 +983,7 @@ function extractSignaturesFromRecord(
 }
 
 function extractModelFromText(text: string): string | undefined {
-  const match = text.match(/\b((?:anthropic|openai|opencode-go|antigravity-cli|antigravity|ollama)\/[\w.:-]+)\b/i);
+  const match = text.match(/\b((?:anthropic|openai|opencode-go|antigravity-cli|antigravity)\/[\w.:-]+)\b/i);
   return match ? match[0] : undefined;
 }
 

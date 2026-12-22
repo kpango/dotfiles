@@ -514,7 +514,7 @@ try {
       normalizeCanonicalModelId("openai/gpt-6.2-astra:high", { target: "pi" }) === "openai-codex/gpt-6-2-astra" &&
       normalizeCanonicalModelId("antigravity/gemini-3.8-flash:free") === "antigravity-cli/gemini-3-8-flash" &&
       normalizeCanonicalModelId("anthropic/claude-sonnet-5.5:nitro", { keepVariant: true }) === "anthropic/claude-sonnet-5-5:nitro" &&
-      normalizeCanonicalModelId("ollama/qwen3:8b") === "ollama/qwen3:8b",
+      normalizeCanonicalModelId("opencode-go/qwen3:8b") === "opencode-go/qwen3:8b",
   );
   const parsedParts = parseCanonicalModelId("antigravity/gemini-3.8-flash:batch");
   check(

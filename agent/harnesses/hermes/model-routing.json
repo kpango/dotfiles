@@ -30,14 +30,6 @@
           "compaction_threshold": 90000,
           "trigger": "rate_limit",
           "description": "Claude Haiku 5.5 fallback (Pricing Cliff auto-compaction at 90,000 tokens)"
-        },
-        {
-          "provider": "ollama",
-          "model": "ollama/gpt-oss-20b",
-          "effort": "low",
-          "max_context_tokens": 65536,
-          "trigger": "cost_saver",
-          "description": "Local Ollama GPT-OSS 20B (local alias) offline fallback"
         }
       ]
     },
@@ -53,14 +45,6 @@
           "effort": "medium",
           "trigger": "rate_limit",
           "description": "OpenCode Go Qwen4 Max structured synthesis fallback"
-        },
-        {
-          "provider": "ollama",
-          "model": "ollama/qwen2.5-coder:32b",
-          "effort": "medium",
-          "max_context_tokens": 65536,
-          "trigger": "cost_saver",
-          "description": "Local Ollama Qwen 2.5 Coder 32B offline coding fallback"
         }
       ]
     },

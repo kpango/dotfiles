@@ -13,7 +13,6 @@
     "litellm_url": "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json",
     "openrouter_url": "https://openrouter.ai/api/v1/models",
     "opencode_go_models_url": "https://opencode.ai/zen/go/v1/models",
-    "ollama_tags_url": "http://127.0.0.1:11434/api/tags",
     "local_catalog_paths": ["~/.pi/agent/antigravity-model-catalog.json"],
     "cache_dir": "~/.cache/pi/model-catalog",
     "hysteresis_margin": 0.02
@@ -447,60 +446,6 @@
         "coding": 96.0,
         "reasoning": 98.0,
         "speed": 64.0
-      },
-      "status": "active",
-      "source": "curated"
-    },
-    "ollama/gpt-oss-20b": {
-      "provider": "ollama",
-      "model_id": "gpt-oss-20b",
-      "family": "local",
-      "display_name": "GPT-OSS 20B (Local Ollama)",
-      "harness_support": ["pi", "hermes"],
-      "eligible_tiers": ["Low"],
-      "local_fallback_only": true,
-      "reasoning": false,
-      "context_window": 65536,
-      "max_output_tokens": 8192,
-      "compaction_threshold": null,
-      "pricing": {
-        "input_per_1m": 0.0,
-        "output_per_1m": 0.0,
-        "cache_read_per_1m": 0.0,
-        "cache_write_per_1m": 0.0,
-        "subscription_included": true
-      },
-      "scores": {
-        "coding": 62.0,
-        "reasoning": 58.0,
-        "speed": 75.0
-      },
-      "status": "active",
-      "source": "curated"
-    },
-    "ollama/qwen2.5-coder:32b": {
-      "provider": "ollama",
-      "model_id": "qwen2.5-coder:32b",
-      "family": "local",
-      "display_name": "Qwen 2.5 Coder 32B (Local Ollama)",
-      "harness_support": ["pi", "hermes"],
-      "eligible_tiers": ["Medium"],
-      "local_fallback_only": true,
-      "reasoning": false,
-      "context_window": 65536,
-      "max_output_tokens": 8192,
-      "compaction_threshold": null,
-      "pricing": {
-        "input_per_1m": 0.0,
-        "output_per_1m": 0.0,
-        "cache_read_per_1m": 0.0,
-        "cache_write_per_1m": 0.0,
-        "subscription_included": true
-      },
-      "scores": {
-        "coding": 72.0,
-        "reasoning": 64.0,
-        "speed": 65.0
       },
       "status": "active",
       "source": "curated"
@@ -1914,14 +1859,6 @@
               "compaction_threshold": 90000,
               "trigger": "rate_limit",
               "description": "Claude Haiku 5.5 fallback (Pricing Cliff auto-compaction at 90,000 tokens)"
-            },
-            {
-              "provider": "ollama",
-              "model": "ollama/gpt-oss-20b",
-              "effort": "low",
-              "max_context_tokens": 65536,
-              "trigger": "cost_saver",
-              "description": "Local Ollama GPT-OSS 20B (local alias) offline fallback"
             }
           ]
         },
@@ -1937,14 +1874,6 @@
               "effort": "medium",
               "trigger": "rate_limit",
               "description": "OpenCode Go Qwen4 Max structured synthesis fallback"
-            },
-            {
-              "provider": "ollama",
-              "model": "ollama/qwen2.5-coder:32b",
-              "effort": "medium",
-              "max_context_tokens": 65536,
-              "trigger": "cost_saver",
-              "description": "Local Ollama Qwen 2.5 Coder 32B offline coding fallback"
             }
           ]
         },
@@ -2058,14 +1987,6 @@
               "effort": "low",
               "trigger": "cost_saver",
               "description": "Antigravity CLI Gemini 4 Hydrogen fast research fallback"
-            },
-            {
-              "provider": "ollama",
-              "model": "ollama/gpt-oss-20b",
-              "effort": "low",
-              "max_context_tokens": 65536,
-              "trigger": "token_exhaustion",
-              "description": "Local Ollama GPT-OSS 20B zero-cost offline fallback"
             }
           ]
         },
@@ -2090,14 +2011,6 @@
               "effort": "medium",
               "trigger": "token_exhaustion",
               "description": "Antigravity CLI Gemini 4 Hydrogen structured synthesis fallback"
-            },
-            {
-              "provider": "ollama",
-              "model": "ollama/qwen2.5-coder:32b",
-              "effort": "medium",
-              "max_context_tokens": 65536,
-              "trigger": "cost_saver",
-              "description": "Local Ollama Qwen 2.5 Coder 32B offline coding fallback"
             }
           ]
         },
@@ -2271,25 +2184,6 @@
           "reasoning": true
         }
       ]
-    },
-    "ollama": {
-      "baseUrl": "http://127.0.0.1:11434/v1",
-      "api": "openai-completions",
-      "apiKey": "ollama",
-      "models": [
-        {
-          "id": "gpt-oss-20b",
-          "name": "GPT-OSS 20B (Local Ollama)",
-          "contextWindow": 65536,
-          "maxTokens": 8192
-        },
-        {
-          "id": "qwen2.5-coder:32b",
-          "name": "Qwen 2.5 Coder 32B (Local Ollama)",
-          "contextWindow": 65536,
-          "maxTokens": 8192
-        }
-      ]
     }
   },
   "pi_config": {
@@ -2315,8 +2209,7 @@
       ],
       "smol": [
         "anthropic/claude-haiku-5-5:medium",
-        "antigravity-cli/gemini-4-hydrogen:medium",
-        "ollama/gpt-oss-20b"
+        "antigravity-cli/gemini-4-hydrogen:medium"
       ],
       "review": [
         "opencode-go/kimi-k3.1-pro:max",

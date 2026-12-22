@@ -281,7 +281,7 @@
 #     /run/crio/crio.sock) are masked (sockets/files via /dev/null, dirs via tmpfs).
 #   - Environment is cleared to an allowlist: PATH TERM COLORTERM LANG LC_* TZ USER
 #     LOGNAME, PRIME_AGENT_*, the provider key names from models.json
-#     (OLLAMA_API_KEY VLLM_API_KEY), plus PA_SANDBOX_PASS_ENV (space-separated).
+#     (VLLM_API_KEY), plus PA_SANDBOX_PASS_ENV (space-separated).
 #     TMPDIR named there is passed as /tmp (the sandbox's own tmpfs), never the caller's
 #     value: pa-sandbox points its own TMPDIR at its PRIVATE TEMP DIR, which does not exist
 #     inside, and a caller's dir outside the workspace is not there either; a caller's
@@ -537,7 +537,7 @@ fi
 : "${PA_SANDBOX_SETUP_TRIES:=3}"
 : "${PA_SANDBOX_GUARD_SCRIPT:=}"
 : "${PA_SANDBOX_GUARD_PREFIX:=}"
-PA_SANDBOX_ENV_ALLOW=(PATH TERM COLORTERM LANG TZ USER LOGNAME OLLAMA_API_KEY VLLM_API_KEY OPENCODE_API_KEY)
+PA_SANDBOX_ENV_ALLOW=(PATH TERM COLORTERM LANG TZ USER LOGNAME VLLM_API_KEY OPENCODE_API_KEY)
 
 pa_sandbox_die() {
 	printf 'pa-sandbox: %s\n' "$1" >&2

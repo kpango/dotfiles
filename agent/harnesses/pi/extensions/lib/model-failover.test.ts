@@ -21,21 +21,8 @@ import {
   CircuitBreakerRegistry,
   MAX_BREAKER_ENTRIES,
   evaluateSignedRescue,
-  getInFlightLocalCount,
-  getOllamaHealthSnapshot,
-  getOllamaHealthSnapshotSWR,
-  getOllamaProbeFailureCount,
-  isLocalCapacitySaturated,
   parseDurationTokenMs,
-  probeOllamaHealthAsync,
-  releaseLocalSlot,
-  resetLocalConcurrencyForTest,
-  resetOllamaWarmupCooldownForTest,
   scoreComplexityTier,
-  setOllamaHealthSnapshotForTest,
-  sharedCircuitBreaker,
-  tryAcquireLocalSlot,
-  warmupOllamaModelAsync,
 } from "./model-roles-core";
 import { loadSolPiConfig } from "./sol-pi-core";
 import { loadModelCatalog } from "./model-catalog";
@@ -62,7 +49,6 @@ const routing: ModelRoutingConfig = {
     Low: {
       model: "opencode-go/deepseek-v4.1-flash",
       fallbacks: [
-        { model: "ollama/gpt-oss-20b", trigger: "token_exhaustion" },
         { model: "antigravity-cli/gemini-4-hydrogen", trigger: "rate_limit" },
       ],
     },
@@ -322,7 +308,7 @@ eq(
           model: "opencode-go/deepseek-v4.1-flash",
           fallbacks: [
             { model: "anthropic/claude-haiku-5-5", trigger: "rate_limit" },
-            { model: "ollama/gpt-oss-20b", trigger: "token_exhaustion", max_context_tokens: 65536 },
+            { model: "opencode-go/qwen4-max", trigger: "token_exhaustion", max_context_tokens: 65536 },
           ],
         },
       },
@@ -765,52 +751,6 @@ eq(
   eq("all-OPEN breaker caps at MAX_BREAKER_ENTRIES (256)", cbAllOpen.size, MAX_BREAKER_ENTRIES);
   eq("all-OPEN breaker keeps newest OPEN entry", cbAllOpen.getState("open-199/m", 20_000), "OPEN");
 
-  // Cycle 15 Lane A: probeOllamaHealthAsync body cancellation, timeout abort cleanup, and default probe coalescing
-  let cancelCount = 0;
-  const nonOkSnap = await probeOllamaHealthAsync({
-    noCache: true,
-    fetchFn: (async () =>
-      ({
-        ok: false,
-        status: 503,
-        bodyUsed: false,
-        body: {
-          cancel: async () => {
-            cancelCount++;
-          },
-        },
-      }) as unknown as Response) as typeof fetch,
-  });
-  eq("probeOllamaHealthAsync cancels unused bodies on non-ok responses", { alive: nonOkSnap.alive, cancelCount }, { alive: false, cancelCount: 2 });
-
-  const timedOutSnap = await probeOllamaHealthAsync({
-    noCache: true,
-    timeoutMs: 20,
-    fetchFn: (async () => new Promise<Response>(() => {})) as typeof fetch,
-  });
-  eq("probeOllamaHealthAsync aborts and settles on hanging fetch", timedOutSnap.alive, false);
-
-  const prevGlobalFetch = globalThis.fetch;
-  setOllamaHealthSnapshotForTest(null);
-  let defaultFetchCalls = 0;
-  try {
-    globalThis.fetch = (async (url: string | URL) => {
-      defaultFetchCalls++;
-      await new Promise((r) => setTimeout(r, 15));
-      if (String(url).endsWith("/api/tags")) {
-        return new Response(JSON.stringify({ models: [{ name: "gpt-oss-20b:latest" }] }), { status: 200 });
-      }
-      return new Response(JSON.stringify({ models: [] }), { status: 200 });
-    }) as typeof fetch;
-    const [s1, s2] = await Promise.all([probeOllamaHealthAsync(), probeOllamaHealthAsync()]);
-    eq("probeOllamaHealthAsync coalesces concurrent default probes via ollamaProbeInFlight",
-      { calls: defaultFetchCalls, alive1: s1.alive, alive2: s2.alive },
-      { calls: 2, alive1: true, alive2: true });
-  } finally {
-    globalThis.fetch = prevGlobalFetch;
-    setOllamaHealthSnapshotForTest(null);
-  }
-
   // Cycle 25 Lane B: single-pass homeTiers/otherTiers partitioning & lazy once-per-call loadModelCatalog()
   let tierReads = 0;
   const spyTiers: Record<string, any> = {};
@@ -971,7 +911,7 @@ eq(
   }
 }
 
-// Cycle 41 Lane A: model-scoped breaker isolation, SWR + probe failures, warmup breaker gate, VRAM saturation, AIMD & SRR
+// Cycle 41 Lane A: model-scoped breaker isolation, AIMD & SRR
 {
   const cbIso = new CircuitBreakerRegistry();
   cbIso.recordFailure("anthropic/claude-haiku-5-5", { status: 429, cooldownMs: 8000, now: 1000, scope: "model" });
@@ -980,65 +920,6 @@ eq(
 
   cbIso.recordFailure("anthropic/claude-opus-5-5", { status: 429, cooldownMs: 8000, now: 2000 });
   eq("default provider scope still trips sibling anthropic models", cbIso.isHealthy("anthropic/claude-sonnet-5-5", 3000), false);
-
-  try {
-    setOllamaHealthSnapshotForTest(null);
-    const snap1 = await probeOllamaHealthAsync({
-      now: 1000,
-      fetchFn: (async (url: string | URL) =>
-        new Response(JSON.stringify({ models: String(url).endsWith("/api/tags") ? [{ name: "gpt-oss-20b" }] : [] }), { status: 200 })) as typeof fetch,
-    });
-    eq("probeOllamaHealthAsync caches fresh snapshot for SWR", { alive: snap1.alive, stale: getOllamaHealthSnapshotSWR(5000, 10_000, 60_000)?.stale }, { alive: true, stale: false });
-
-    const singleErr = await probeOllamaHealthAsync({
-      now: 15_000,
-      fetchFn: (async () => {
-        throw new Error("ETIMEDOUT");
-      }) as unknown as typeof fetch,
-    });
-    eq(
-      "single probe timeout preserves installedModels while default TTL returns null past freshTtl",
-      {
-        installed: singleErr.installedModels.has("gpt-oss-20b"),
-        failures: getOllamaProbeFailureCount(),
-        defaultSnapNull: getOllamaHealthSnapshot(15_000, 10_000) === null,
-        swrStale: getOllamaHealthSnapshotSWR(15_000, 10_000, 60_000)?.stale,
-      },
-      { installed: true, failures: 1, defaultSnapNull: true, swrStale: true },
-    );
-  } finally {
-    setOllamaHealthSnapshotForTest(null);
-  }
-
-  // External AbortSignal cancels probeOllamaHealthAsync cleanly
-  const extAc = new AbortController();
-  extAc.abort();
-  const extAbortedSnap = await probeOllamaHealthAsync({
-    noCache: true,
-    signal: extAc.signal,
-    fetchFn: (async () => new Promise<Response>(() => {})) as typeof fetch,
-  });
-  eq("probeOllamaHealthAsync honors pre-aborted external AbortSignal", extAbortedSnap.alive, false);
-
-  // Warmup breaker gate & local concurrency cap
-  try {
-    resetOllamaWarmupCooldownForTest();
-    sharedCircuitBreaker.clear();
-    sharedCircuitBreaker.recordFailure("ollama", { status: 429, cooldownMs: 5000, now: 1000 });
-    eq("warmupOllamaModelAsync gated when ollama circuit OPEN", warmupOllamaModelAsync("ollama/gpt-oss-20b", { now: 2000, fetchFn: (async () => new Response("{}")) as typeof fetch }), false);
-    sharedCircuitBreaker.clear();
-
-    resetLocalConcurrencyForTest();
-    eq("local slot acquire 1/1 succeeds", tryAcquireLocalSlot("ollama/gpt-oss-20b", 1), true);
-    eq("local slot acquire 2/1 rejected at saturation", tryAcquireLocalSlot("ollama/gpt-oss-20b", 1), false);
-    eq("isLocalCapacitySaturated(1) true while slot held", isLocalCapacitySaturated(1), true);
-    releaseLocalSlot("ollama/gpt-oss-20b");
-    eq("local slot released cleanly", { inFlight: getInFlightLocalCount(), saturated: isLocalCapacitySaturated(1) }, { inFlight: 0, saturated: false });
-  } finally {
-    resetLocalConcurrencyForTest();
-    resetOllamaWarmupCooldownForTest();
-    sharedCircuitBreaker.clear();
-  }
 
   // AIMD header-proactive backoff + complexity & signed rescue
   const aimd = new AimdConcurrencyPacer({ initialLimit: 6, minLimit: 1, maxLimit: 10, decreaseFactor: 0.5, minRemainingRequests: 2 });

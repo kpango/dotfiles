@@ -10,14 +10,10 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
   ROLE_DEFINITIONS,
   extractFailureMeta,
-  getOllamaHealthSnapshot,
-  isOllamaModelReady,
   loadModelRoutingJson,
-  refreshOllamaHealthInBackground,
   resolveRoleCandidateChain,
   selectPhysicalCandidate,
   sharedCircuitBreaker,
-  warmupOllamaModelAsync,
   type ThinkingLevel,
 } from "./lib/model-roles-core";
 
@@ -32,9 +28,6 @@ const TRANSPORT_ERR_RE =
 export default function (pi: ExtensionAPI) {
   if (typeof pi.registerVirtualModel !== "function") return;
 
-  pi.on?.("session_start", async () => {
-    refreshOllamaHealthInBackground({ force: true });
-  });
   pi.on?.("after_provider_response", async (event: any, ctx: any) => {
     const provider = ctx?.model?.provider;
     const id = ctx?.model?.id;
@@ -112,33 +105,7 @@ export default function (pi: ExtensionAPI) {
           sharedCircuitBreaker.recordFailure(`${failedModel.provider}/${failedModel.id}`, meta);
         }
 
-        const ollamaSnap = getOllamaHealthSnapshot();
-        if (!ollamaSnap) {
-          refreshOllamaHealthInBackground();
-        }
-        const requireWarm = process.env.PI_OLLAMA_ALLOW_COLD !== "1";
-        const tierName = role.id === "default" ? routing?.default_tier || role.tier : role.tier;
-        const tierFallbacks = routing?.tiers?.[tierName]?.fallbacks ?? [];
-        let hasReadyLocal = false;
-        if (ollamaSnap?.alive) {
-          for (const fb of tierFallbacks) {
-            const isOllama = fb.provider === "ollama" || Boolean(fb.model?.startsWith("ollama/"));
-            if (!isOllama || !fb.model) continue;
-            if (isOllamaModelReady(fb.model, ollamaSnap, { requireWarm })) {
-              hasReadyLocal = true;
-            } else if (requireWarm && isOllamaModelReady(fb.model, ollamaSnap, { requireWarm: false })) {
-              // Installed locally but cold: warm asynchronously for upcoming turns without stalling now.
-              warmupOllamaModelAsync(fb.model);
-            }
-          }
-        }
-
-        const candidates = resolveRoleCandidateChain(
-          routing,
-          role,
-          requested as ThinkingLevel | undefined,
-          { preferLocalAvailable: role.preferLocal ? hasReadyLocal : true },
-        );
+        const candidates = resolveRoleCandidateChain(routing, role, requested as ThinkingLevel | undefined);
         const picked = selectPhysicalCandidate(
           candidates,
           request,
@@ -157,15 +124,6 @@ export default function (pi: ExtensionAPI) {
               if (info?.provider && info?.id) {
                 const ref = `${info.provider}/${info.id}`;
                 if (!sharedCircuitBreaker.isHealthy(ref)) {
-                  return false;
-                }
-                if (
-                  info.provider === "ollama" &&
-                  !isOllamaModelReady(info.id, ollamaSnap, { requireWarm: role.preferLocal ? requireWarm : false })
-                ) {
-                  if (requireWarm && isOllamaModelReady(info.id, ollamaSnap, { requireWarm: false })) {
-                    warmupOllamaModelAsync(info.id);
-                  }
                   return false;
                 }
               }
