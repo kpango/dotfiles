@@ -42,7 +42,7 @@ PROFILE ─▶ SELECT(+lint) ─▶ DISPATCH ─▶ (ハーネス実行) ─▶ 
 
 決定論的に `recommendation.{harness,scale,lenses,budget,rationale}` と `registry_matches` を算出する:
 
-- **(A) 加算レンズ**: `risk > 0` で `code-reviewer`、secret/認証語で `security-audit` を追加。さらに goal の領域語彙に一致する専門レンズを最大 14 種から加算する（`go-expert` / `rust-expert` / `cpp-expert` / `python-expert` / `k8s-expert` / `nix-expert` / `github-actions-expert` / `proto-expert` / `ann-perf-engineer` / `perf-analyzer` / `vald-reviewer` / `arch-ops` / `debugger` / `swarm-architect`）。
+- **(A) 加算レンズ**: `risk > 0` で `code-reviewer`、secret/認証語で `security-audit` を追加。さらに goal の領域語彙に一致する専門レンズを最大 14 種から加算する（`go-expert` / `rust-expert` / `cpp-expert` / `python-expert` / `k8s-expert` / `nix-expert` / `github-actions-expert` / `proto-expert` / `ann-expert` / `perf-analyzer` / `vald-reviewer` / `arch-ops` / `debugger` / `swarm-architect`）。
 - **(B) ハーネス決定**: `sequential > parallel` または `est_tasks <= 2` → `swarm-loop`、`parallel > sequential` かつ（`est_tasks` 未検出または `>= 3`）→ `swarm-graph`、それ以外は保守デフォルト `swarm-loop`。
 - **(C) registry 降格**: `swarm-graph` 時のみ、同一 `primary` の過去 `swarm-graph` 行の過半数が `blocked > done` なら `swarm-loop` へ降格（不正行は行単位 skip で fail-safe）。
 - **(D) 存在ガード**: 対象 `SKILL.md` 不在時は `swarm-loop` へ降格（rationale に記録）。

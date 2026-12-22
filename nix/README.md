@@ -5,6 +5,9 @@ This directory contains the cross-platform Nix configuration for macOS (via `nix
 ## Directory Structure
 
 - `core/`: Contains core configuration files shared across different OS, including version management.
+- `core/devenv.nix`: The dev environment shared by hosts and container images (identity/env, the `common` and `host` package
+  groups in `devenv-common.nix` / `devenv-host.nix`). See [Container images](#container-images).
+- `images/`: Nix-built replacements for the `dockers/*.Dockerfile` image family (`packages.<system>.image-<name>`), one file per image.
 - `modules/`: Contains specific Nix modules like macOS system defaults.
 - `profiles/`: Contains top-level configuration definitions for systems and home-manager.
 - `hosts/`: Contains host-specific hardware configurations.
@@ -95,3 +98,11 @@ NetworkManager; no `nix/switch` needed. Tailscale uses Google login, so no auth 
 Flakes only see git-tracked files: `git add` new files before `nix/switch` (it refuses otherwise).
 After `nix/upgrade`, review and commit `nix/flake.lock`. Hyprland picks up the new config by itself;
 `Super+Shift+C` forces a reload.
+
+## Container images
+
+`nix build ./nix#image-<name>` (base go rust k8s gcloud dart nim zig docker nix vald tools dev; x86_64-linux and
+aarch64-linux) builds the dev containers from the same definition as the hosts: common package groups from `core/`, the
+image's own tools from `images/<name>.nix`, and the same home-manager modules (`modules/home`) for the dotfiles. Host-only
+packages never reach an image and container-only packages never reach a host; `nix flake check` enforces it
+(`devenv-layers`). Where to add a package, layout and size hacks: [images/README.md](images/README.md).

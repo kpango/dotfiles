@@ -34,7 +34,7 @@ Everything is installed and maintained through a modular `Makefile`; nothing is 
 - **Desktop (Linux):** Hyprland/Wayland with Waybar, Wofi, Fcitx5, mako, greetd (`desktop/`, wired in by `nix/modules/nixos/desktop/hyprland.nix`).
 - **Version control:** global `gitconfig`, `gitattributes`, and `gitui` settings.
 - **Systems:** flake-based NixOS / nix-darwin / home-manager (`nix/`), disko disk layouts (`nix/disko/`), macOS Homebrew setup (`macos/`).
-- **Containers:** multi-architecture Docker images for full-stack development, built with buildx (`dockers/`).
+- **Containers:** multi-architecture dev images built from the same Nix definitions as the hosts (`nix/images/`, `nix/core/devenv-*.nix`); `dockers/` keeps the legacy Dockerfiles.
 - **Agents:** a single source of truth for Claude Code, Pi, Antigravity and Hermes configuration (`agent/`).
 
 ## Repository layout
@@ -68,7 +68,7 @@ Everything is installed and maintained through a modular `Makefile`; nothing is 
 
 - `git`, `make`
 - [`ghq`](https://github.com/x-motemen/ghq) (recommended for managing the checkout location)
-- `docker` with buildx (for the containerized environments)
+- `docker` (for loading and running the containerized environments)
 - `bash` / `zsh`
 - Optional, depending on the target: [Nix](https://nixos.org/) with flakes, [Devbox](https://www.jetify.com/devbox), Homebrew (macOS)
 
@@ -104,7 +104,7 @@ Run `make help` for the authoritative, auto-generated list. Main groups (defined
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Install / deploy | `link`, `copy`, `clean`, `perm`, `mac/install`, `pinentry/install`                                                                                   |
 | Agent harnesses  | `claude/install`, `pi/install`, `agy/install`, `hermes/install`, `pi/models/sync`, `agent-decide/systemd/install`                                    |
-| Docker           | `docker/build`, `docker/build/dev`, `docker/build/tools`, `docker/build/hermes`, `docker/login`, `docker/push`, `docker/profile`, `docker/builder/*` |
+| Docker           | `docker/build`, `docker/build/dev`, `docker/build/tools`, `docker/build/hermes`, `docker/login`, `docker/push`, `docker/profile`, `docker/load/*`                |
 | Nix              | `nix/setup`, `nix/switch`, `nix/nixos/rebuild`, `nix/update`, `nix/fmt`, `nix/lint`, `nix/test/*`                                                    |
 | Git              | `git/status`, `git/diff`, `git/commit`, `git/pull`, `git/push`, `git/sync`                                                                           |
 | Devbox           | `devbox/install`, `devbox/shell`, `devbox/update`                                                                                                    |
@@ -148,13 +148,13 @@ profile, `terminfo.src`, and `install.sh`. Use `make mac/install`.
 
 ## Containerized development environments
 
-Dockerized environments keep the host clean and are built with multi-architecture buildx (`make build`):
+Dockerized environments keep the host clean. They are built by Nix (`nix build ./nix#image-<name>`, streamed to a registry with skopeo) for amd64 and arm64 on native runners:
 
-- Base and development images: `base`, `dev`, `env`, `tools`, `docker`, `nix`
-- Language/tool environments: Go, Rust, Dart, Nim, Zig, Kubernetes (`k8s`), Google Cloud (`gcloud`), Ollama, Hermes, Vald
+- Base and development images: `base`, `dev`, `tools`, `docker`, `nix` (`env` is folded into `base`)
+- Language/tool environments: Go, Rust, Dart, Nim, Zig, Kubernetes (`k8s`), Google Cloud (`gcloud`), Vald
 
-Dockerfiles live in `dockers/`; `dockers/go.tools` lists the Go tools installed into the images. Build helpers:
-`make docker/build/dev`, `make docker/builder/create`, `make docker/login`, `make docker/push`.
+Image definitions live in `nix/images/<name>.nix` (see `nix/images/README.md` for where to add a package); `dockers/go.tools` still lists the Go tools synced at run time. Build helpers:
+`make docker/build/dev`, `make docker/load/dev`, `make docker/login`, `make docker/push`.
 
 ## Agent harnesses (`agent/`)
 

@@ -14,9 +14,7 @@
     "openai-codex/gpt-6.2-sol": "high",
     "opencode-go/deepseek-v4.1-flash": "low",
     "opencode-go/kimi-k3.1-pro": "high",
-    "opencode-go/qwen4-max": "medium",
-    "ollama/gpt-oss-20b": "off",
-    "ollama/qwen2.5-coder:32b": "off"
+    "opencode-go/qwen4-max": "medium"
   },
   "thinkingBudgets": {
     "minimal": 1024,
@@ -62,17 +60,7 @@
   "compaction": {
     "enabled": true,
     "reserveTokens": 16384,
-    "keepRecentTokens": 20000,
-    "modelOverrides": {
-      "ollama/gpt-oss-20b": {
-        "reserveTokens": 6144,
-        "keepRecentTokens": 8192
-      },
-      "ollama/qwen2.5-coder:32b": {
-        "reserveTokens": 6144,
-        "keepRecentTokens": 8192
-      }
-    }
+    "keepRecentTokens": 20000
   },
   "retry": {
     "enabled": true,

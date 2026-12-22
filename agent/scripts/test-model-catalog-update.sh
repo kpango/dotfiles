@@ -48,7 +48,6 @@ cp "$ROOT/agent/harnesses/pi/sol-pi.json" "$TMP_REPO/agent/harnesses/pi/sol-pi.j
 FIXTURE_LITELLM="$WORK/litellm.json"
 FIXTURE_OR="$WORK/openrouter.json"
 FIXTURE_OG="$WORK/opencode_go.json"
-FIXTURE_OL="$WORK/ollama.json"
 FIXTURE_AG="$WORK/antigravity.json"
 
 cat > "$FIXTURE_LITELLM" <<'JSON'
@@ -101,13 +100,11 @@ cat > "$FIXTURE_OG" <<'JSON'
   ]
 }
 JSON
-echo '{"models": []}' > "$FIXTURE_OL"
 echo '{"version": 1, "models": []}' > "$FIXTURE_AG"
 
 MODEL_CATALOG_LITELLM_FIXTURE="$FIXTURE_LITELLM" \
 MODEL_CATALOG_OPENROUTER_FIXTURE="$FIXTURE_OR" \
 MODEL_CATALOG_OPENCODE_GO_FIXTURE="$FIXTURE_OG" \
-MODEL_CATALOG_OLLAMA_FIXTURE="$FIXTURE_OL" \
 MODEL_CATALOG_ANTIGRAVITY_FIXTURE="$FIXTURE_AG" \
 python3 -I "$TMP_REPO/agent/scripts/update-model-catalog.py" --fetch --optimize --report
 
@@ -301,7 +298,7 @@ cat > "$FIXTURE_MODELS_DEV" <<'JSON'
 }
 JSON
 
-python3 -I - "$TMP_REPO" "$FIXTURE_LITELLM" "$FIXTURE_OR" "$FIXTURE_OG" "$FIXTURE_OL" "$FIXTURE_AG" "$FIXTURE_MODELS_DEV" <<'PY'
+python3 -I - "$TMP_REPO" "$FIXTURE_LITELLM" "$FIXTURE_OR" "$FIXTURE_OG" "$FIXTURE_AG" "$FIXTURE_MODELS_DEV" <<'PY'
 import copy, importlib.util, json, os, sys
 from pathlib import Path
 from unittest import mock
@@ -323,8 +320,7 @@ base_env = {
     "MODEL_CATALOG_LITELLM_FIXTURE": sys.argv[2],
     "MODEL_CATALOG_OPENROUTER_FIXTURE": sys.argv[3],
     "MODEL_CATALOG_OPENCODE_GO_FIXTURE": sys.argv[4],
-    "MODEL_CATALOG_OLLAMA_FIXTURE": sys.argv[5],
-    "MODEL_CATALOG_ANTIGRAVITY_FIXTURE": sys.argv[6],
+    "MODEL_CATALOG_ANTIGRAVITY_FIXTURE": sys.argv[5],
 }
 
 # Without models_dev_url or MODEL_CATALOG_MODELS_DEV_FIXTURE: models.dev is never queried
@@ -336,7 +332,7 @@ with mock.patch.dict(os.environ, base_env, clear=False):
     assert not any(n.startswith("models.dev:") for n in notes_no_md), notes_no_md
 
 # With MODEL_CATALOG_MODELS_DEV_FIXTURE: ingests context window & reports >20% price drift
-with mock.patch.dict(os.environ, {**base_env, "MODEL_CATALOG_MODELS_DEV_FIXTURE": sys.argv[7]}, clear=False):
+with mock.patch.dict(os.environ, {**base_env, "MODEL_CATALOG_MODELS_DEV_FIXTURE": sys.argv[6]}, clear=False):
     cat_md = copy.deepcopy(base_cat)
     notes_md = upd.fetch_and_merge(cat_md)
     assert any(n.startswith("models.dev: fixture:") for n in notes_md), notes_md
@@ -386,7 +382,6 @@ life_dir.mkdir(parents=True, exist_ok=True)
 f_litellm = life_dir / "litellm.json"
 f_or = life_dir / "openrouter.json"
 f_og = life_dir / "opencode_go.json"
-f_ol = life_dir / "ollama.json"
 f_ag = life_dir / "antigravity.json"
 f_md = life_dir / "models_dev.json"
 
@@ -410,7 +405,6 @@ f_or.write_text(json.dumps({
     ],
 }), encoding="utf-8")
 f_og.write_text('{"data": []}\n', encoding="utf-8")
-f_ol.write_text('{"models": []}\n', encoding="utf-8")
 f_ag.write_text('{"version": 1, "models": []}\n', encoding="utf-8")
 f_md.write_text(json.dumps({
     "anthropic": {
@@ -428,7 +422,6 @@ env_life = {
     "MODEL_CATALOG_LITELLM_FIXTURE": str(f_litellm),
     "MODEL_CATALOG_OPENROUTER_FIXTURE": str(f_or),
     "MODEL_CATALOG_OPENCODE_GO_FIXTURE": str(f_og),
-    "MODEL_CATALOG_OLLAMA_FIXTURE": str(f_ol),
     "MODEL_CATALOG_ANTIGRAVITY_FIXTURE": str(f_ag),
     "MODEL_CATALOG_MODELS_DEV_FIXTURE": str(f_md),
 }
@@ -448,7 +441,6 @@ assert cat_life["models"]["anthropic/claude-sonnet-5-5"].get("status") == "activ
 # optimize_catalog switches off retired primary without demoting it into fallbacks[0] and prunes retired fallbacks
 cat_opt = copy.deepcopy(base_cat)
 cat_opt["models"]["opencode-go/deepseek-v4.1-flash"]["status"] = "retired"
-cat_opt["models"]["ollama/gpt-oss-20b"]["sunset_at"] = "2020-01-01"
 cat_opt["models"]["openai/gpt-6.2-sol"]["status"] = "deprecated"
 upd.optimize_catalog(cat_opt)
 
@@ -456,7 +448,6 @@ pi_low = cat_opt["harnesses"]["pi"]["tiers"]["Low"]
 assert pi_low["model"] != "opencode-go/deepseek-v4.1-flash", pi_low
 low_fbs = [fb.get("model") for fb in pi_low.get("fallbacks") or []]
 assert "opencode-go/deepseek-v4.1-flash" not in low_fbs, low_fbs
-assert "ollama/gpt-oss-20b" not in low_fbs, low_fbs
 high_fbs = [fb.get("model") for fb in cat_opt["harnesses"]["pi"]["tiers"]["High"].get("fallbacks") or []]
 assert "openai/gpt-6.2-sol" not in high_fbs, high_fbs
 PY
@@ -510,11 +501,9 @@ gdir = work / "feed_guards"
 gdir.mkdir(parents=True, exist_ok=True)
 empty_litellm = gdir / "empty_litellm.json"
 empty_og = gdir / "empty_og.json"
-empty_ol = gdir / "empty_ol.json"
 empty_ag = gdir / "empty_ag.json"
 empty_litellm.write_text("{}\n", encoding="utf-8")
 empty_og.write_text('{"data": []}\n', encoding="utf-8")
-empty_ol.write_text('{"models": []}\n', encoding="utf-8")
 empty_ag.write_text('{"version": 1, "models": []}\n', encoding="utf-8")
 
 # 1. OpenRouter by_tail hits direct/host entries (never shadowed by opencode-go/* or antigravity-cli/*)
@@ -534,7 +523,6 @@ with mock.patch.dict(os.environ, {
     "MODEL_CATALOG_LITELLM_FIXTURE": str(empty_litellm),
     "MODEL_CATALOG_OPENROUTER_FIXTURE": str(or_collision),
     "MODEL_CATALOG_OPENCODE_GO_FIXTURE": str(empty_og),
-    "MODEL_CATALOG_OLLAMA_FIXTURE": str(empty_ol),
     "MODEL_CATALOG_ANTIGRAVITY_FIXTURE": str(empty_ag),
 }, clear=False):
     os.environ.pop("MODEL_CATALOG_OFFLINE", None)
@@ -567,7 +555,6 @@ with mock.patch.dict(os.environ, {
     "MODEL_CATALOG_LITELLM_FIXTURE": str(empty_litellm),
     "MODEL_CATALOG_OPENROUTER_FIXTURE": str(or_xvendor),
     "MODEL_CATALOG_OPENCODE_GO_FIXTURE": str(empty_og),
-    "MODEL_CATALOG_OLLAMA_FIXTURE": str(empty_ol),
     "MODEL_CATALOG_ANTIGRAVITY_FIXTURE": str(empty_ag),
 }, clear=False):
     os.environ.pop("MODEL_CATALOG_OFFLINE", None)
@@ -602,7 +589,6 @@ with mock.patch.dict(os.environ, {
     "MODEL_CATALOG_LITELLM_FIXTURE": str(ll_bad_ctx),
     "MODEL_CATALOG_OPENROUTER_FIXTURE": str(or_bad_ctx),
     "MODEL_CATALOG_OPENCODE_GO_FIXTURE": str(empty_og),
-    "MODEL_CATALOG_OLLAMA_FIXTURE": str(empty_ol),
     "MODEL_CATALOG_ANTIGRAVITY_FIXTURE": str(empty_ag),
 }, clear=False):
     os.environ.pop("MODEL_CATALOG_OFFLINE", None)
@@ -645,7 +631,6 @@ cat_trunc["update_sources"]["cache_dir"] = str(trunc_cache)
 cat_trunc["update_sources"].pop("models_dev_url", None)
 with mock.patch.dict(os.environ, {
     "MODEL_CATALOG_OPENCODE_GO_FIXTURE": str(empty_og),
-    "MODEL_CATALOG_OLLAMA_FIXTURE": str(empty_ol),
     "MODEL_CATALOG_ANTIGRAVITY_FIXTURE": str(empty_ag),
 }, clear=False), \
      mock.patch.object(socket, "getaddrinfo", side_effect=fake_public_addrinfo), \

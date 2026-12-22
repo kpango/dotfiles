@@ -92,7 +92,6 @@ ALLOWED_MODEL_PREFIXES = (
     "antigravity/",
     "antigravity-cli/",
     "openai/",
-    "ollama/",
     "gemini-",
     "claude-",
     "grok-",

@@ -47,54 +47,18 @@ DOCKER_EXTRA_OPTS ?=
 DOCKER_ARCH_SUFFIX ?=
 GHCR_USER ?= $(USER)
 DOCKER_PUSH ?= true
-DOCKER_BUILDER_NAME ?= kpango-builder
-DOCKER_BUILDER_DRIVER ?= docker-container
-DOCKER_BUILDER_PLATFORM ?= linux/amd64,linux/arm64/v8
-DOCKER_BUILD_CACHE_DIR ?= $(HOME)/.docker/buildcache
-
-ifeq ($(UNAME_S),Darwin)
-FREE_MEM_MB := $(eval FREE_MEM_MB := $(or $(FREE_MEM_MB),$(shell vm_stat 2>/dev/null | awk '/page size of/{ps=$$8} /^Pages free/{f=$$3} /^Pages inactive/{i=$$3} END{gsub(/\./,"",f); gsub(/\./,"",i); if (ps>0) print int((f+i)*ps/1048576*0.8)}'),32768))$(FREE_MEM_MB)
-else
-FREE_MEM_MB := $(eval FREE_MEM_MB := $(or $(FREE_MEM_MB),$(shell free -m 2>/dev/null | awk '/^Mem:/{print int($$7 * 0.8)}'),32768))$(FREE_MEM_MB)
-endif
-
-FREE_DISK_MB := $(eval FREE_DISK_MB := $(or $(FREE_DISK_MB),$(shell df -m / 2>/dev/null | awk 'NR==2 {print int($$4 * 0.9)}'),32768))$(FREE_DISK_MB)
-
-DOCKER_BUILDX_KEEPSTORAGE ?= $(FREE_DISK_MB)
-
-MEM_LIMIT_MB := $(eval MEM_LIMIT_MB := $(or $(MEM_LIMIT_MB),$(shell awk -v mem=$(FREE_MEM_MB) -v disk=$(DOCKER_BUILDX_KEEPSTORAGE) 'BEGIN {print (mem > disk ? disk : mem)}'),32768))$(MEM_LIMIT_MB)
-
-DOCKER_MEMORY_LIMIT ?= $(MEM_LIMIT_MB)m
-
-DOCKER_BUILDX_GC ?= false
-DOCKER_CACHE_MODE ?= max
-DOCKER_CACHE_TO_GHA ?= false
-DOCKER_BUILDX_WORKERS ?= 8
-DOCKER_ATTEST ?= 1
-DOCKER_PROVENANCE ?= min
 DOCKER_COMPRESSION_LEVEL ?= 3
 
-ifeq ($(DOCKER_ATTEST),1)
-_ATTEST_FLAG := --attest type=sbom,generator=docker/buildkit-syft-scanner:edge
-else
-_ATTEST_FLAG :=
-endif
-
-ifeq ($(DOCKER_CACHE_TO_GHA),true)
-_GHA_CACHE_TO_FLAG = --cache-to type=gha,mode=$(DOCKER_CACHE_MODE),scope=$(NAME)-$(DOCKER_TAG_VERSION)
-else
-_GHA_CACHE_TO_FLAG =
-endif
-
-DOCKER_SNAPSHOTTER ?= overlayfs
-
-ifeq ($(DOCKER_BUILDX_GC),true)
-	BUILDKITD_FLAGS ?= "--oci-worker-gc=true --oci-worker-gc-keepstorage=$(DOCKER_BUILDX_KEEPSTORAGE) --oci-worker-snapshotter=$(DOCKER_SNAPSHOTTER) --oci-max-parallelism=$(DOCKER_BUILDX_WORKERS)"
-else
-	BUILDKITD_FLAGS ?= "--oci-worker-gc=false --oci-worker-snapshotter=$(DOCKER_SNAPSHOTTER) --oci-max-parallelism=$(DOCKER_BUILDX_WORKERS)"
-endif
-
 VERSION ?= nightly
+
+# OCI labels the flake cannot know on its own: org.opencontainers.image.{revision,version,created}.
+# the flake reads them with builtins.getEnv, so nix build runs with --impure (docker.mk exports
+# these three names to it). The planner in docker-matrix.yaml evaluates purely, where they are empty,
+# so its derivation-path comparison does not depend on them. CI overrides them from the environment;
+# the created time is the commit time (not now) so the label is stable for one commit.
+IMAGE_REVISION ?= $(GITHUB_SHA)
+IMAGE_VERSION ?= $(VERSION)
+IMAGE_CREATED ?= $(shell TZ=UTC0 git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ 2>/dev/null)
 
 ifneq ($(DOCKER_ARCH_SUFFIX),)
 	DOCKER_TAG_VERSION = $(VERSION)-$(DOCKER_ARCH_SUFFIX)

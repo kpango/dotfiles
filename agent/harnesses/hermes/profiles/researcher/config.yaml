@@ -6,7 +6,6 @@ model:
     deep: antigravity-cli/gemini-4-argon
     quick: opencode-go/deepseek-v4.1-flash
     web: antigravity-cli/gemini-4-hydrogen
-    local: ollama/gpt-oss-20b
 
 terminal:
   backend: local

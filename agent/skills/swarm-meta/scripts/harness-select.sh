@@ -224,7 +224,7 @@ DOMAIN_AGENTS = [
     (["nix", "nixos", "nix-darwin", "home-manager", "nix-expert"], "nix-expert"),
     (["github action", "github actions", "ci/cd", "ci-investigator", "github-actions-expert"], "github-actions-expert"),
     (["protobuf", "proto", "grpc", "proto-expert", "buf lint"], "proto-expert"),
-    (["ann", "vector search", "simd", "arcflare", "ngtaq", "ann-perf-engineer"], "ann-perf-engineer"),
+    (["ann", "vector search", "simd", "arcflare", "ngtaq", "ood", "vamana", "hnsw", "rabitq", "vibe", "ann-expert"], "ann-expert"),
     (["perf", "benchmark", "profiling", "pprof", "criterion", "perf-analyzer"], "perf-analyzer"),
     (["vald", "vdaas/vald", "vald-reviewer"], "vald-reviewer"),
     (["arch linux", "arch linux env", "arch linuxの", "pacman", "systemd", "sway", "yay", "paru", "arch-ops", "zen kernel", "wayland"], "arch-ops"),

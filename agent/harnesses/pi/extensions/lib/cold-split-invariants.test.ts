@@ -4,8 +4,7 @@
  * Verifies:
  * 1. Zero top-level static `node:child_process` imports across all 19 Pi entrypoints.
  * 2. Zero top-level static `node:crypto` imports in guard-hub.ts and evolution-hub.ts.
- * 3. model-roles.ts factory does not trigger refreshOllamaHealthInBackground() synchronously
- *    outside `session_start` and `route()`.
+ * 3. model-roles.ts factory performs no network fetch synchronously at registration time.
  * 4. Coupling/KV-cache invariants on guard-hub.ts and swarm-hub.ts.
  * 5. Phase-2, Wave-2, and Cycle-50 cold-split AST invariants via `Bun.Transpiler.scanImports`:
  *    zero direct or transitive static ESM `import-statement` edges to lazy runtime modules
@@ -19,7 +18,7 @@
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
-import registerModelRoles, { setOllamaHealthSnapshotForTest } from "../model-roles";
+import registerModelRoles from "../model-roles";
 import registerValdGuard from "../vald-guard";
 
 let pass = 0;
@@ -421,21 +420,8 @@ for (const file of ["guard-hub.ts", "evolution-hub.ts"]) {
   check("swarm-hub.ts has zero static ./guard-hub import", !hasStaticEsmImport(swarmSrc, "./guard-hub"));
 }
 
-// model-roles.ts: refreshOllamaHealthInBackground must not run synchronously during factory registration
+// model-roles.ts: factory registration must not perform network fetches synchronously
 {
-  const modelRolesSrc = stripComments(fs.readFileSync(path.join(extDir, "model-roles.ts"), "utf-8"));
-  const factoryStart = modelRolesSrc.indexOf("export default function");
-  const beforeVirtualLoop = factoryStart >= 0 ? modelRolesSrc.slice(factoryStart, modelRolesSrc.indexOf("for (const role")) : "";
-  // Strip `pi.on?.("session_start", ...);` and `pi.on?.("after_provider_response", ...);` blocks
-  const withoutLifecycleHooks = beforeVirtualLoop
-    .replace(/pi\.on\?\.\(\s*["']session_start["'][\s\S]*?\n\s*\}\);/g, "")
-    .replace(/pi\.on\?\.\(\s*["']after_provider_response["'][\s\S]*?\n\s*\}\);/g, "");
-  check(
-    "model-roles.ts factory contains no synchronous refreshOllamaHealthInBackground() outside session_start/route",
-    !/\brefreshOllamaHealthInBackground\s*\(/.test(withoutLifecycleHooks),
-  );
-
-  setOllamaHealthSnapshotForTest(null);
   const origFetch = globalThis.fetch;
   let fetchCalls = 0;
   globalThis.fetch = (async () => {
@@ -452,13 +438,12 @@ for (const file of ["guard-hub.ts", "evolution-hub.ts"]) {
     };
     registerModelRoles(mockPi);
     check(
-      "model-roles.ts factory performs zero synchronous Ollama health fetches at registration time",
+      "model-roles.ts factory performs zero synchronous network fetches at registration time",
       virtualModels.length > 0 && fetchCalls === 0,
       `virtualModels=${virtualModels.length}, fetchCalls=${fetchCalls}`,
     );
   } finally {
     globalThis.fetch = origFetch;
-    setOllamaHealthSnapshotForTest(null);
   }
 }
 

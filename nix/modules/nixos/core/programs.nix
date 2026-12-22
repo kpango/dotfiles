@@ -1,5 +1,13 @@
-{ pkgs, ... }:
+{
+  pkgs,
+  lib,
+  settings,
+  ...
+}:
 
+let
+  devenv = import ../../../core/devenv.nix { inherit pkgs lib settings; };
+in
 {
   # ────────────────────────────────────────────────
   # Shell: zsh (system-wide default)
@@ -11,11 +19,12 @@
     syntaxHighlighting.enable = true;
     autosuggestions.enable = true;
     histSize = 1000000;
+    # EDITOR/VISUAL/PAGER/LESS come from core/devenv.nix (shared with the container images).
     shellInit = ''
-      export EDITOR=hx
-      export VISUAL=hx
-      export PAGER=less
-      export LESS="-R"
+      export EDITOR=${devenv.env.EDITOR}
+      export VISUAL=${devenv.env.VISUAL}
+      export PAGER=${devenv.env.PAGER}
+      export LESS="${devenv.env.LESS}"
     '';
   };
   users.defaultUserShell = pkgs.zsh;
@@ -86,13 +95,5 @@
   # profile is active.
   # Hardware-specific packages belong in the host's hardware module.
   # ────────────────────────────────────────────────
-  environment.systemPackages = with pkgs; [
-    clang
-    file
-    gnugrep
-    helix
-    htop
-    iproute2
-    openssl
-  ];
+  environment.systemPackages = devenv.host.nixosRescue;
 }

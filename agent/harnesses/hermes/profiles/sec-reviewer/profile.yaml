@@ -9,7 +9,6 @@ model:
     ultrabrain: anthropic/claude-opus-5-5
     deep: openai/gpt-6.2-astra
     quick: anthropic/claude-haiku-5-5
-    local: ollama/gpt-oss-20b
 toolsets:
   - file
   - web

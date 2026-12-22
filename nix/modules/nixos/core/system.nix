@@ -5,6 +5,9 @@
   ...
 }:
 
+let
+  devenv = import ../../../core/devenv.nix { inherit pkgs lib settings; };
+in
 {
   # Weekly GC schedule for NixOS (systemd timer).  nix.gc.automatic and options
   # are set in core/common.nix; dates is NixOS-only (nix-darwin uses interval).
@@ -25,24 +28,5 @@
   };
 
   # Core System Packages
-  environment.systemPackages = with pkgs; [
-    acpi
-    autoconf
-    automake
-    binutils
-    cryptsetup
-    dmidecode
-    dosfstools
-    efibootmgr
-    fakeroot
-    fwupd
-    iptables
-    iputils
-    lshw
-    patchelf
-    pciutils
-    psmisc
-    usbutils
-    xfsprogs
-  ];
+  environment.systemPackages = devenv.host.nixosSystem;
 }

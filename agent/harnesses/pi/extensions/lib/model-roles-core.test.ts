@@ -20,30 +20,17 @@ import {
   computeJitteredBackoffMs,
   evaluateSignedRescue,
   extractFailureMeta,
-  getInFlightLocalCount,
-  getOllamaHealthSnapshot,
-  getOllamaHealthSnapshotSWR,
-  getOllamaProbeFailureCount,
-  isLocalCapacitySaturated,
-  isOllamaModelReady,
   isThinkingLevelSupported,
   isValidRoleRef,
   loadModelRoutingJson,
   parseRateLimitResetMs,
   parseRetryAfterMs,
-  probeOllamaHealthAsync,
-  releaseLocalSlot,
-  resetLocalConcurrencyForTest,
-  resetOllamaWarmupCooldownForTest,
   resolveModelCapabilities,
   resolveRoleCandidateChain,
   resolveSubRouteCandidate,
   scoreComplexityTier,
   selectPhysicalCandidate,
-  setOllamaHealthSnapshotForTest,
   sharedCircuitBreaker,
-  tryAcquireLocalSlot,
-  warmupOllamaModelAsync,
   type RoutingFileShape,
   type ThinkingCapableModel,
 } from "./model-roles-core";
@@ -68,7 +55,10 @@ check("slow role resolves Max tier primary first", slowChain.length >= 2 && slow
 
 const tinyRole = ROLE_DEFINITIONS.find((r) => r.id === "tiny")!;
 const tinyChain = resolveRoleCandidateChain(routing, tinyRole);
-check("tiny role prioritizes local ollama fallback when present", tinyChain[0]?.provider === "ollama");
+check(
+  "tiny role resolves the Low tier cloud primary first (no local hoisting)",
+  tinyChain[0]?.provider === "opencode-go" && tinyChain[0]?.modelId === "deepseek-v4.1-flash",
+);
 
 const syntheticRouting: RoutingFileShape = {
   default_tier: "High",
@@ -135,7 +125,7 @@ check(
 );
 check(
   "clampThinkingForModel: non-reasoning model returns off",
-  clampThinkingForModel("high", { provider: "ollama", id: "gpt-oss-20b", reasoning: false }) === "off",
+  clampThinkingForModel("high", { provider: "typesafe", id: "jev", reasoning: false }) === "off",
 );
 
 // All 10 virtual role/* definitions validate and resolve to non-empty physical candidate chains
@@ -158,7 +148,6 @@ const liveProviders = new Map<string, { provider: string; id: string; reasoning:
   ["opencode-go/qwen4-max", { provider: "opencode-go", id: "qwen4-max", reasoning: true }],
   ["antigravity/gemini-4-argon", { provider: "antigravity", id: "gemini-4-argon", reasoning: true }],
   ["antigravity/gemini-4-hydrogen", { provider: "antigravity", id: "gemini-4-hydrogen", reasoning: true }],
-  ["ollama/gpt-oss-20b", { provider: "ollama", id: "gpt-oss-20b", reasoning: false }],
 ]);
 
 for (const role of ROLE_DEFINITIONS) {
@@ -184,65 +173,6 @@ for (const role of ROLE_DEFINITIONS) {
 const defaultRouting1 = loadModelRoutingJson();
 const defaultRouting2 = loadModelRoutingJson();
 check("loadModelRoutingJson caches default path across repeated calls", defaultRouting1 !== null && defaultRouting1 === defaultRouting2);
-
-// Two-stage Ollama health probe (/api/tags + /api/ps) & preferLocalAvailable gating
-{
-  const tinyNoLocal = resolveRoleCandidateChain(routing, tinyRole, undefined, { preferLocalAvailable: false });
-  check(
-    "tiny role skips local hoisting when preferLocalAvailable=false (routes to cloud primary)",
-    tinyNoLocal[0]?.provider === "opencode-go" && tinyNoLocal[0]?.modelId === "deepseek-v4.1-flash",
-  );
-
-  const warmSnap = await probeOllamaHealthAsync({
-    noCache: true,
-    fetchFn: (async (url: string | URL) => {
-      if (String(url).endsWith("/api/tags")) {
-        return new Response(JSON.stringify({ models: [{ name: "gpt-oss-20b:latest" }, { name: "qwen2.5-coder:32b" }] }), { status: 200 });
-      }
-      return new Response(JSON.stringify({ models: [{ name: "gpt-oss-20b:latest" }] }), { status: 200 });
-    }) as typeof fetch,
-  });
-  check("probeOllamaHealthAsync parses installed and warm models", warmSnap.alive && warmSnap.installedModels.has("gpt-oss-20b") && warmSnap.warmModels.has("gpt-oss-20b"));
-  check("isOllamaModelReady allows installed cold model when requireWarm=false", isOllamaModelReady("ollama/qwen2.5-coder:32b", warmSnap, { requireWarm: false }));
-  check("isOllamaModelReady rejects cold model when requireWarm=true", !isOllamaModelReady("ollama/qwen2.5-coder:32b", warmSnap, { requireWarm: true }));
-  check("isOllamaModelReady allows warm model when requireWarm=true", isOllamaModelReady("ollama/gpt-oss-20b", warmSnap, { requireWarm: true }));
-
-  const deadSnap = await probeOllamaHealthAsync({
-    noCache: true,
-    fetchFn: (async () => {
-      throw new Error("ECONNREFUSED");
-    }) as unknown as typeof fetch,
-  });
-  check("probeOllamaHealthAsync returns alive=false when Ollama unreachable", !deadSnap.alive && !isOllamaModelReady("ollama/gpt-oss-20b", deadSnap));
-
-  // Round 28: Malformed Ollama probe payloads (array / error object / non-object model items / invalid JSON)
-  const malformedSnap = await probeOllamaHealthAsync({
-    noCache: true,
-    fetchFn: (async (url: string | URL) => {
-      if (String(url).endsWith("/api/tags")) {
-        return new Response(JSON.stringify(["not-an-object"]), { status: 200 });
-      }
-      return new Response(JSON.stringify({ error: "not ollama" }), { status: 200 });
-    }) as typeof fetch,
-  });
-  check("probeOllamaHealthAsync rejects array/error payloads (alive=false)", !malformedSnap.alive && malformedSnap.installedModels.size === 0);
-
-  const partialSnap = await probeOllamaHealthAsync({
-    noCache: true,
-    fetchFn: (async (url: string | URL) => {
-      if (String(url).endsWith("/api/tags")) {
-        return new Response(JSON.stringify({ models: [null, 42, { name: "  " }, { model: "gpt-oss-20b:latest" }] }), { status: 200 });
-      }
-      return new Response("not-json{", { status: 200 });
-    }) as typeof fetch,
-  });
-  check("probeOllamaHealthAsync tolerates bad items in /api/tags and invalid JSON in /api/ps",
-    partialSnap.alive && partialSnap.installedModels.has("gpt-oss-20b") && partialSnap.warmModels.size === 0);
-
-  setOllamaHealthSnapshotForTest(warmSnap);
-  check("getOllamaHealthSnapshot returns active snapshot within TTL", getOllamaHealthSnapshot()?.alive === true);
-  setOllamaHealthSnapshotForTest(null);
-}
 
 // Sticky routing escapes degraded/unavailable previous model
 {
@@ -286,8 +216,8 @@ check("loadModelRoutingJson caches default path across repeated calls", defaultR
 
   const dsCap = resolveModelCapabilities("opencode-go/deepseek-v4.1-flash");
   check("deepseek-v4.1-flash medium clamps downward to low", clampThinkingForModel("medium", dsCap) === "low");
-  const ollamaCap = resolveModelCapabilities("ollama/gpt-oss-20b");
-  check("catalog reasoning:false forces ollama/gpt-oss-20b to off", clampThinkingForModel("high", ollamaCap) === "off");
+  const nonReasoningCap = resolveModelCapabilities("typesafe/jev");
+  check("catalog reasoning:false forces typesafe/jev to off", clampThinkingForModel("high", nonReasoningCap) === "off");
 
   // Wave 4: 3-state HALF_OPEN single-probe circuit breaker & 500/502/504 handling
   const br3 = new CircuitBreakerRegistry();
@@ -322,7 +252,7 @@ check("loadModelRoutingJson caches default path across repeated calls", defaultR
   br502.recordFailure("openai/gpt-6.2-astra", { status: 502, allowedFails: 1, cooldownMs: 3000, now: 1200 });
   check("502 with allowedFails=1 opens provider-level circuit", br502.getState("openai/gpt-6.2-sol", 1300) === "OPEN");
 
-  // Wave 4: Unified KNOWN_THINKING_MAPS + sub_routes + Ollama keep_alive warmup
+  // Wave 4: Unified KNOWN_THINKING_MAPS + sub_routes
   check("KNOWN_THINKING_MAPS covers kimi-k3.1-pro and claude-sonnet-5-5",
     Boolean(KNOWN_THINKING_MAPS["opencode-go/kimi-k3.1-pro"] && KNOWN_THINKING_MAPS["anthropic/claude-sonnet-5-5"]));
   check("clampThinkingLevelDown clamps xhigh -> high on claude-sonnet-5-5 via shared KNOWN_THINKING_MAPS",
@@ -391,9 +321,9 @@ check("loadModelRoutingJson caches default path across repeated calls", defaultR
   }
   const missingMaps = [...routingRefs].filter((ref) => !KNOWN_THINKING_MAPS[ref]);
   check("KNOWN_THINKING_MAPS covers every model in pi/model-routing.json", missingMaps.length === 0, missingMaps.join(","));
-  check("KNOWN_THINKING_MAPS clamps antigravity/claude-sonnet-5-5 xhigh -> high and ollama/qwen2.5-coder:32b -> off",
+  check("KNOWN_THINKING_MAPS clamps antigravity/claude-sonnet-5-5 xhigh -> high and typesafe/jev -> off",
     clampThinkingLevelDown("xhigh", { provider: "antigravity", id: "claude-sonnet-5-5" }) === "high" &&
-    clampThinkingLevelDown("high", { provider: "ollama", id: "qwen2.5-coder:32b" }) === "off");
+    clampThinkingLevelDown("high", { provider: "typesafe", id: "jev" }) === "off");
 
   // Round 27: Align KNOWN_THINKING_MAPS with models.json and active pi models in catalog.json
   const repoModelsJson = JSON.parse(
@@ -416,60 +346,6 @@ check("loadModelRoutingJson caches default path across repeated calls", defaultR
   check("KNOWN_THINKING_MAPS aligns with models.json and active pi catalog.json entries",
     missingModelsJson.length === 0 && missingCatMaps.length === 0 && nonReasoningOk,
     `models.json=[${missingModelsJson.join(",")}] catalog=[${missingCatMaps.join(",")}]`);
-
-  resetOllamaWarmupCooldownForTest();
-  let warmupCalled = 0;
-  let warmupKeepAlive = "";
-  const wOk1 = warmupOllamaModelAsync("ollama/gpt-oss-20b", {
-    keepAlive: "15m",
-    now: 10_000,
-    fetchFn: (async (_url: string | URL, init?: RequestInit) => {
-      warmupCalled++;
-      const parsed = JSON.parse(String(init?.body || "{}"));
-      warmupKeepAlive = parsed.keep_alive;
-      return new Response("{}", { status: 200 });
-    }) as typeof fetch,
-  });
-  const wOk2 = warmupOllamaModelAsync("ollama/gpt-oss-20b", { now: 11_000, fetchFn: (async () => new Response("{}", { status: 200 })) as typeof fetch });
-  await new Promise((r) => setTimeout(r, 10));
-  check("warmupOllamaModelAsync sends keep_alive and deduplicates within cooldown",
-    wOk1 === true && wOk2 === false && warmupCalled === 1 && warmupKeepAlive === "15m");
-
-  // Round 29: warmupOllamaModelAsync :latest cooldown normalization, whitespace rejection, and expiry
-  const wLatestDedup = warmupOllamaModelAsync("ollama/gpt-oss-20b:latest", { now: 12_000, fetchFn: (async () => new Response("{}", { status: 200 })) as typeof fetch });
-  const wBlank = warmupOllamaModelAsync("ollama/   ", { now: 12_000, fetchFn: (async () => new Response("{}", { status: 200 })) as typeof fetch });
-  const wNoFetch = warmupOllamaModelAsync("ollama/qwen2.5-coder:32b", { now: 12_000, fetchFn: null as unknown as typeof fetch });
-  const wAfterNoFetch = warmupOllamaModelAsync("ollama/qwen2.5-coder:32b", { now: 12_500, fetchFn: (async () => new Response("{}", { status: 200 })) as typeof fetch });
-  const wExpired = warmupOllamaModelAsync("ollama/gpt-oss-20b", { now: 75_000, fetchFn: (async () => new Response("{}", { status: 200 })) as typeof fetch });
-  check("warmupOllamaModelAsync normalizes :latest cooldown, ignores blank/missing-fetch, and allows after cooldown",
-    wLatestDedup === false && wBlank === false && wNoFetch === false && wAfterNoFetch === true && wExpired === true);
-
-  // Cycle 4 Lane B: isOllamaModelReady colon/tag & trim & manual-snapshot :latest handling
-  const manualBareSnap = {
-    alive: true,
-    installedModels: new Set(["gpt-oss-20b", "qwen2.5-coder:32b"]),
-    warmModels: new Set(["gpt-oss-20b", "qwen2.5-coder:32b"]),
-    probedAt: Date.now(),
-  };
-  const manualLatestOnlySnap = {
-    alive: true,
-    installedModels: new Set(["gpt-oss-20b:latest"]),
-    warmModels: new Set(["gpt-oss-20b:latest"]),
-    probedAt: Date.now(),
-  };
-  const manualCorruptTagSnap = {
-    alive: true,
-    installedModels: new Set(["qwen2.5-coder:32b:latest"]),
-    warmModels: new Set(["qwen2.5-coder:32b:latest"]),
-    probedAt: Date.now(),
-  };
-  check("isOllamaModelReady trims whitespace, handles :latest on bare manual snapshots, and skips double :latest on tagged models",
-    isOllamaModelReady("  ollama/gpt-oss-20b  ", manualBareSnap, { requireWarm: true }) &&
-    isOllamaModelReady("ollama/gpt-oss-20b:latest", manualBareSnap, { requireWarm: true }) &&
-    isOllamaModelReady("ollama/gpt-oss-20b", manualLatestOnlySnap, { requireWarm: true }) &&
-    isOllamaModelReady("  ollama/qwen2.5-coder:32b  ", manualBareSnap, { requireWarm: true }) &&
-    !isOllamaModelReady("ollama/qwen2.5-coder:32b", manualCorruptTagSnap, { requireWarm: false }) &&
-    !isOllamaModelReady("ollama/   ", manualBareSnap, { requireWarm: false }));
 
   // Cycle 4 Lane B: resolveRoleCandidateChain deduplicates via canonicalCatalogKey preserving first-seen order
   const aliasDupRouting: RoutingFileShape = {
@@ -505,12 +381,11 @@ check("loadModelRoutingJson caches default path across repeated calls", defaultR
     dedupMed[0].provider === "openai" &&
     dedupMed[1].provider === "antigravity-cli");
 
-  // Cycle 4 Lane B: model-roles.ts after_provider_response parity & cold !ollamaSnap routing for role/tiny & role/memory
+  // Cycle 4 Lane B: model-roles.ts after_provider_response parity & cold routing for role/tiny & role/memory
   {
     const prevFetch = globalThis.fetch;
     try {
       sharedCircuitBreaker.clear();
-      setOllamaHealthSnapshotForTest(null);
       const handlers: Record<string, (event: unknown, ctx: unknown) => Promise<void> | void> = {};
       const virtualModels = new Map<string, { route: (req: unknown, ctx: unknown) => { model: { provider: string; id: string }; thinkingLevel: string } }>();
       let bgProbeCalls = 0;
@@ -528,7 +403,7 @@ check("loadModelRoutingJson caches default path across repeated calls", defaultR
         },
       } as any);
 
-      check("model-roles registers role/tiny and role/memory without eager probe",
+      check("model-roles registers role/tiny and role/memory without eager network calls",
         virtualModels.has("role/tiny") && virtualModels.has("role/memory") && bgProbeCalls === 0);
 
       const tinyRoute = virtualModels.get("role/tiny")!.route(
@@ -549,7 +424,7 @@ check("loadModelRoutingJson caches default path across repeated calls", defaultR
           },
         },
       );
-      check("cold !ollamaSnap routes role/tiny and role/memory immediately to cloud primary without stalling",
+      check("role/tiny and role/memory route immediately to the Low tier cloud primary without stalling",
         tinyRoute.model.provider === "opencode-go" &&
         tinyRoute.model.id === "deepseek-v4.1-flash" &&
         memoryRoute.model.provider === "opencode-go" &&
@@ -643,7 +518,6 @@ check("loadModelRoutingJson caches default path across repeated calls", defaultR
     } finally {
       globalThis.fetch = prevFetch;
       sharedCircuitBreaker.clear();
-      setOllamaHealthSnapshotForTest(null);
     }
   }
 }
@@ -763,7 +637,7 @@ check("loadModelRoutingJson caches default path across repeated calls", defaultR
   );
 }
 
-// Cycle 41 Lane A: opt-in model-scoped breaker, Ollama SWR + saturation, warmup gate + body cancel, AIMD & signed rescue
+// Cycle 41 Lane A: opt-in model-scoped breaker, AIMD & signed rescue
 {
   // 1. Opt-in model-scoped vs default provider-scoped breaker isolation
   const brScoped = new CircuitBreakerRegistry();
@@ -787,163 +661,7 @@ check("loadModelRoutingJson caches default path across repeated calls", defaultR
     !brScoped.isHealthy("openai/gpt-6.2-mini", 4000),
   );
 
-  // 2. SWR snapshot window + consecutive failure threshold preserving installedModels
-  try {
-    setOllamaHealthSnapshotForTest(null);
-    const swrBreaker = new CircuitBreakerRegistry();
-    const okSnap = await probeOllamaHealthAsync({
-      now: 10_000,
-      circuitBreaker: swrBreaker,
-      fetchFn: (async (url: string | URL) => {
-        if (String(url).endsWith("/api/tags")) {
-          return new Response(JSON.stringify({ models: [{ name: "gpt-oss-20b:latest" }] }), { status: 200 });
-        }
-        return new Response(JSON.stringify({ models: [{ name: "gpt-oss-20b:latest" }] }), { status: 200 });
-      }) as typeof fetch,
-    });
-    check(
-      "SWR returns stale:false within freshTtl, stale:true in (freshTtl, staleTtl], and null beyond staleTtl while default returns null past freshTtl",
-      okSnap.alive &&
-      getOllamaHealthSnapshotSWR(25_000, 30_000, 180_000)?.stale === false &&
-      getOllamaHealthSnapshotSWR(50_000, 30_000, 180_000)?.stale === true &&
-      getOllamaHealthSnapshotSWR(200_000, 30_000, 180_000) === null &&
-      getOllamaHealthSnapshot(50_000, 30_000) === null,
-    );
-
-    const singleFailSnap = await probeOllamaHealthAsync({
-      now: 45_000,
-      circuitBreaker: swrBreaker,
-      fetchFn: (async () => new Response("{}", { status: 503 })) as typeof fetch,
-    });
-    const swrAfterSingleFail = getOllamaHealthSnapshotSWR(45_000, 30_000, 180_000);
-    check(
-      "single transient probe failure preserves installedModels, increments failure count to 1, and keeps SWR alive",
-      !singleFailSnap.alive &&
-      singleFailSnap.installedModels.has("gpt-oss-20b") &&
-      getOllamaProbeFailureCount() === 1 &&
-      swrAfterSingleFail?.stale === true &&
-      swrAfterSingleFail.snapshot.alive === true &&
-      swrBreaker.getState("ollama", 45_000) === "CLOSED",
-    );
-
-    const secondFailSnap = await probeOllamaHealthAsync({
-      now: 50_000,
-      circuitBreaker: swrBreaker,
-      fetchFn: (async () => new Response("{}", { status: 503 })) as typeof fetch,
-    });
-    check(
-      "two consecutive probe failures mark cached snapshot down and trip optional ollama breaker",
-      !secondFailSnap.alive &&
-      getOllamaProbeFailureCount() === 2 &&
-      getOllamaHealthSnapshotSWR(50_000, 30_000, 180_000)?.snapshot.alive === false &&
-      swrBreaker.getState("ollama", 50_000) === "OPEN",
-    );
-
-    const recoveredSnap = await probeOllamaHealthAsync({
-      now: 70_000,
-      circuitBreaker: swrBreaker,
-      fetchFn: (async (url: string | URL) => {
-        if (String(url).endsWith("/api/tags")) {
-          return new Response(JSON.stringify({ models: [{ name: "gpt-oss-20b:latest" }] }), { status: 200 });
-        }
-        return new Response(JSON.stringify({ models: [] }), { status: 200 });
-      }) as typeof fetch,
-    });
-    check(
-      "successful probe resets consecutive failure count to 0 and closes breaker",
-      recoveredSnap.alive && getOllamaProbeFailureCount() === 0 && swrBreaker.getState("ollama", 70_000) === "CLOSED",
-    );
-  } finally {
-    setOllamaHealthSnapshotForTest(null);
-  }
-
-  // 3. Local VRAM concurrency saturation helpers
-  try {
-    resetLocalConcurrencyForTest();
-    const s1 = tryAcquireLocalSlot("ollama/gpt-oss-20b", 2);
-    const s2 = tryAcquireLocalSlot("ollama/gpt-oss-20b:latest", 2);
-    const s3 = tryAcquireLocalSlot("ollama/qwen2.5-coder:32b", 2);
-    const beforeReleaseTotal = getInFlightLocalCount();
-    const beforeReleaseModel = getInFlightLocalCount("ollama/gpt-oss-20b");
-    const beforeReleaseSaturated = isLocalCapacitySaturated(2);
-    const saturatedReady = isOllamaModelReady(
-      "ollama/gpt-oss-20b",
-      { alive: true, installedModels: new Set(["gpt-oss-20b"]), warmModels: new Set(["gpt-oss-20b"]), probedAt: 1000 },
-      { requireWarm: true, checkSaturation: true, maxConcurrentLocal: 2 },
-    );
-    releaseLocalSlot("ollama/gpt-oss-20b");
-    const afterReleaseReady = isOllamaModelReady(
-      "ollama/gpt-oss-20b",
-      { alive: true, installedModels: new Set(["gpt-oss-20b"]), warmModels: new Set(["gpt-oss-20b"]), probedAt: 1000 },
-      { requireWarm: true, checkSaturation: true, maxConcurrentLocal: 2 },
-    );
-    check(
-      "local VRAM concurrency tracking enforces maxConcurrentLocal and updates isOllamaModelReady checkSaturation",
-      s1 === true &&
-      s2 === true &&
-      s3 === false &&
-      beforeReleaseTotal === 2 &&
-      beforeReleaseModel === 2 &&
-      beforeReleaseSaturated === true &&
-      saturatedReady === false &&
-      getInFlightLocalCount() === 1 &&
-      afterReleaseReady === true,
-    );
-  } finally {
-    resetLocalConcurrencyForTest();
-  }
-
-  // 4. warmupOllamaModelAsync breaker gate (OPEN & HALF_OPEN) + res.body.cancel()
-  try {
-    resetOllamaWarmupCooldownForTest();
-    sharedCircuitBreaker.clear();
-    let warmupBodyCancelled = 0;
-    let gatedWarmupFetches = 0;
-    sharedCircuitBreaker.recordFailure("ollama", { status: 503, cooldownMs: 5000, now: 1000 });
-    const skippedOpen = warmupOllamaModelAsync("ollama/gpt-oss-20b", {
-      now: 2000,
-      fetchFn: (async () => {
-        gatedWarmupFetches++;
-        return new Response("{}", { status: 200 });
-      }) as typeof fetch,
-    });
-    const skippedHalfOpen = warmupOllamaModelAsync("ollama/gpt-oss-20b", {
-      now: 6500,
-      fetchFn: (async () => {
-        gatedWarmupFetches++;
-        return new Response("{}", { status: 200 });
-      }) as typeof fetch,
-    });
-    sharedCircuitBreaker.recordSuccess("ollama");
-    const allowedClosed = warmupOllamaModelAsync("ollama/gpt-oss-20b", {
-      now: 6500,
-      fetchFn: (async () =>
-        ({
-          ok: true,
-          status: 200,
-          bodyUsed: false,
-          body: {
-            cancel: async () => {
-              warmupBodyCancelled++;
-            },
-          },
-        }) as unknown as Response) as typeof fetch,
-    });
-    await new Promise((r) => setTimeout(r, 10));
-    check(
-      "warmupOllamaModelAsync skips OPEN/HALF_OPEN without consuming cooldown and cancels res.body on CLOSED",
-      skippedOpen === false &&
-      skippedHalfOpen === false &&
-      gatedWarmupFetches === 0 &&
-      allowedClosed === true &&
-      warmupBodyCancelled === 1,
-    );
-  } finally {
-    resetOllamaWarmupCooldownForTest();
-    sharedCircuitBreaker.clear();
-  }
-
-  // 5. AimdConcurrencyPacer, scoreComplexityTier, evaluateSignedRescue
+  // 2. AimdConcurrencyPacer, scoreComplexityTier, evaluateSignedRescue
   const pacer = new AimdConcurrencyPacer({ initialLimit: 4, minLimit: 1, maxLimit: 8, decreaseFactor: 0.5 });
   pacer.recordSuccess({ key: "anthropic", latencyMs: 250, headers: { "x-ratelimit-remaining-requests": "50" }, now: 1000 });
   const afterInc = pacer.getLimit("anthropic");

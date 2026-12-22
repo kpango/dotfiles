@@ -16,8 +16,6 @@ import {
   ROLE_DEFINITIONS,
   clampThinkingForModel,
   computeJitteredBackoffMs,
-  getOllamaHealthSnapshot,
-  isOllamaModelReady,
   isValidRoleRef,
   loadModelRoutingJson,
   parseRetryAfterMs,
@@ -375,7 +373,7 @@ export function inferAgentFromTask(taskText: string, targetCwd?: string, availab
     t.includes("arcflare") ||
     t.includes("ngtaq")
   ) {
-    return "ann-perf-engineer";
+    return "ann-expert";
   }
 
   if (
@@ -761,16 +759,11 @@ export function selectNextFailoverModel(
   if (!source) return undefined;
   const currentProv = extractProviderPrefix(opts?.currentModel);
   const preferDiff = Boolean(opts?.preferDifferentProvider && currentProv);
-  const ollamaSnap = getOllamaHealthSnapshot();
 
   const isUntriedAndHealthy = (cand: string | undefined): cand is string => {
     if (!cand) return false;
     if (triedModels.has(cand) || triedModels.has(toChildCliModelArg(cand))) return false;
-    if (!sharedCircuitBreaker.isHealthy(cand)) return false;
-    if (cand.startsWith("ollama/") && !isOllamaModelReady(cand, ollamaSnap, { requireWarm: false })) {
-      return false;
-    }
-    return true;
+    return sharedCircuitBreaker.isHealthy(cand);
   };
 
   if (isValidRoleRef(source)) {
@@ -778,7 +771,7 @@ export function selectNextFailoverModel(
     const roleDef = ROLE_DEFINITIONS.find((r) => r.id === roleId);
     if (!roleDef) return undefined;
     const routing = loadModelRoutingJson();
-    const chain = resolveRoleCandidateChain(routing, roleDef, undefined, { preferLocalAvailable: false });
+    const chain = resolveRoleCandidateChain(routing, roleDef);
     const verified = loadVerifiedModels();
     const verifiedCands = chain
       .map((c) => ({

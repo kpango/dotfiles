@@ -607,6 +607,9 @@ fi
 if command -v systemd-analyze >/dev/null 2>&1; then
     if sa_verify_out="$(_run_bounded 15 systemd-analyze --user verify --generators=no --recursive-errors=no "$SERVICE_FILE" 2>&1)"; then
         check "systemd-analyze --user verify hermes-gateway.service" "OK"
+    elif [ -n "${sa_verify_out}" ] && ! printf '%s\n' "${sa_verify_out}" | grep -v 'is not executable: No such file or directory' | grep -q .; then
+        # Only the ExecStart binary is missing (a CI runner has no hermes installed): the unit itself parses.
+        check "systemd-analyze --user verify hermes-gateway.service" "WARN:ExecStart binary not installed on this host"
     else
         check "systemd-analyze --user verify hermes-gateway.service" "FAILED (${sa_verify_out:-non-zero exit})"
     fi

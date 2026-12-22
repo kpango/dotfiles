@@ -273,7 +273,8 @@ eq("inferTaskCategory: task with implement -> coding", inferTaskCategory("genera
 eq("inferTaskCategory: research -> research", inferTaskCategory("research"), "research");
 eq("inferTaskCategory: task with survey -> research", inferTaskCategory("unknown", "survey documentation"), "research");
 eq("inferTaskCategory: perf-analyzer -> benchmark", inferTaskCategory("perf-analyzer"), "benchmark");
-eq("inferTaskCategory: ann-perf-engineer -> benchmark", inferTaskCategory("ann-perf-engineer"), "benchmark");
+eq("inferTaskCategory: ann-expert -> coding", inferTaskCategory("ann-expert"), "coding");
+eq("inferTaskCategory: ann-expert benchmark task -> benchmark", inferTaskCategory("ann-expert", "run ann-benchmarks"), "benchmark");
 eq("inferTaskCategory: task with criterion -> benchmark", inferTaskCategory("unknown", "run criterion benchmark"), "benchmark");
 eq("inferTaskCategory: debugger -> debugging", inferTaskCategory("debugger"), "debugging");
 eq("inferTaskCategory: ci-investigator -> debugging", inferTaskCategory("ci-investigator"), "debugging");

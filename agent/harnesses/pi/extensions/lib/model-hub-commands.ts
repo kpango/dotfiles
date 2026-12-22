@@ -22,10 +22,7 @@ import {
   clampThinkingLevelDown,
   computeJitteredBackoffMs,
   extractFailureMeta,
-  getOllamaHealthSnapshot,
-  isOllamaModelReady,
   sharedCircuitBreaker,
-  warmupOllamaModelAsync,
   type ThinkingCapableModel,
   type ThinkingLevel,
 } from "./model-roles-core";
@@ -570,7 +567,7 @@ export function inferSandwichPhase(recentTools: string[], promptText?: string): 
 
 export function computeReasoningSandwichLevel(phase: SandwichPhase, modelId: string): ThinkingLevel {
   const m = modelId.toLowerCase();
-  if (/haiku|flash|hydrogen|gpt-oss|lfm2|deepseek|qwen2\.5/.test(m) || /\b(?:mini|nano|smol|tiny)\b/.test(m)) {
+  if (/haiku|flash|hydrogen|gpt-oss|deepseek|qwen2\.5/.test(m) || /\b(?:mini|nano|smol|tiny)\b/.test(m)) {
     if (phase === "verify") return "high";
     if (phase === "plan") return "medium";
     return "low";
@@ -585,7 +582,7 @@ function isOpenAiFamilyModel(modelId: string): boolean {
   const parts = splitModelRef(norm);
   if (parts) {
     if (parts.provider === "openai" || parts.provider === "openai-codex") return true;
-    if (parts.provider === "ollama" || parts.modelId.includes("gpt-oss")) return false;
+    if (parts.modelId.includes("gpt-oss")) return false;
     return /(?:^|[/-])(?:gpt|codex|o[134])(?:\b|[.-]|$)/.test(parts.modelId);
   }
   if (norm.includes("gpt-oss")) return false;
@@ -1123,20 +1120,7 @@ export async function executeAttemptFailover(
       error: meta?.error,
     });
   }
-  const ollamaSnap = getOllamaHealthSnapshot();
-  const requireWarm = process.env.PI_OLLAMA_ALLOW_COLD !== "1";
-  const isHealthy = (ref: string): boolean => {
-    if (!host.breaker.isHealthy(ref)) return false;
-    if (ref.startsWith("ollama/")) {
-      if (!isOllamaModelReady(ref, ollamaSnap, { requireWarm })) {
-        if (requireWarm && isOllamaModelReady(ref, ollamaSnap, { requireWarm: false })) {
-          warmupOllamaModelAsync(ref);
-        }
-        return false;
-      }
-    }
-    return true;
-  };
+  const isHealthy = (ref: string): boolean => host.breaker.isHealthy(ref);
   const candidates = host.resolveCandidates(currentId, trigger, isHealthy);
   const sleep = host.sleepFn ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   if (candidates.length === 0) {

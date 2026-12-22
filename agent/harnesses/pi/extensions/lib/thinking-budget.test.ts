@@ -171,7 +171,7 @@ check(
   let lvl2: any = "high";
   const opusModel = { provider: "anthropic", id: "claude-opus-5-5", reasoning: true, thinkingLevelMap: { low: "low", medium: "medium", high: "high", xhigh: null, max: null } };
   const sonnetModel = { provider: "anthropic", id: "claude-sonnet-5-5", reasoning: true, thinkingLevelMap: { low: "low", medium: "medium", high: "high", xhigh: null, max: null } };
-  const ollamaModel = { provider: "ollama", id: "gpt-oss-20b", reasoning: false };
+  const nonReasoningModel = { provider: "typesafe", id: "jev", reasoning: false };
   thinkingBudgetExt({
     on: (ev: string, fn: any) => void (handlers2[ev] = fn),
     registerCommand: (name: string, def: any) => void (cmds[name] = def.handler),
@@ -184,8 +184,8 @@ check(
   const ctx2: any = { cwd: process.cwd(), model: opusModel, ui: { notify: () => {} } };
   await handlers2.session_start({}, ctx2);
   // Switch to non-reasoning model -> clamped to "off" temporarily
-  ctx2.model = ollamaModel;
-  await handlers2.model_select({ model: ollamaModel }, ctx2);
+  ctx2.model = nonReasoningModel;
+  await handlers2.model_select({ model: nonReasoningModel }, ctx2);
   await handlers2.before_agent_start({ prompt: "implement fix" }, ctx2);
   const clampedToOff = lvl2 === "off";
   // Switch away to reasoning model -> must NOT remain trapped at "off"/"low"
@@ -197,8 +197,8 @@ check(
 
   // Direct failover clamp (setThinkingLevel without touching lastApplied) also must not trap userCap
   lvl2 = "off";
-  ctx2.model = ollamaModel;
-  await handlers2.model_select({ model: ollamaModel }, ctx2);
+  ctx2.model = nonReasoningModel;
+  await handlers2.model_select({ model: nonReasoningModel }, ctx2);
   ctx2.model = sonnetModel;
   await handlers2.model_select({ model: sonnetModel }, ctx2);
   check("direct failover off-clamp followed by model_select restores userCap on next reasoning model", lvl2 === "high");
@@ -213,8 +213,8 @@ check(
 
   // Explicit /thinking-budget high and /thinking-budget off update userCap
   await cmds["thinking-budget"]("high", ctx2);
-  ctx2.model = ollamaModel;
-  await handlers2.model_select({ model: ollamaModel }, ctx2);
+  ctx2.model = nonReasoningModel;
+  await handlers2.model_select({ model: nonReasoningModel }, ctx2);
   ctx2.model = sonnetModel;
   await handlers2.model_select({ model: sonnetModel }, ctx2);
   const recoveredViaCmd = lvl2 === "high";
@@ -465,16 +465,16 @@ check(
     }),
   );
 
-  // B-3: buildProviderEffortDescriptor maps OpenAI off -> "none" and classifies gpt-oss / ollama as generic
+  // B-3: buildProviderEffortDescriptor maps OpenAI off -> "none" and classifies provider-prefixed and bare gpt-oss as generic
   const solOff = buildProviderEffortDescriptor("openai/gpt-6.2-sol", "off");
   const astraOff = buildProviderEffortDescriptor("openai-codex/gpt-6.2-astra", "off");
   const solHigh = buildProviderEffortDescriptor("openai/gpt-6.2-sol", "high");
-  const ollamaGptOssOff = buildProviderEffortDescriptor("ollama/gpt-oss-20b", "off");
-  const ollamaGptOssHigh = buildProviderEffortDescriptor("ollama/gpt-oss-20b", "high");
+  const prefixedGptOssOff = buildProviderEffortDescriptor("opencode-go/gpt-oss-20b", "off");
+  const prefixedGptOssHigh = buildProviderEffortDescriptor("opencode-go/gpt-oss-20b", "high");
   const bareGptOssHigh = buildProviderEffortDescriptor("gpt-oss-20b", "high");
 
   check(
-    "C81 [B-3]: buildProviderEffortDescriptor emits OpenAI reasoning_effort='none' for off and classifies ollama/gpt-oss-20b & gpt-oss-20b as generic",
+    "C81 [B-3]: buildProviderEffortDescriptor emits OpenAI reasoning_effort='none' for off and classifies opencode-go/gpt-oss-20b & gpt-oss-20b as generic",
     solOff.provider === "openai" &&
       solOff.parameter === "reasoning_effort" &&
       solOff.value === "none" &&
@@ -484,20 +484,20 @@ check(
       solHigh.provider === "openai" &&
       solHigh.parameter === "reasoning_effort" &&
       solHigh.value === "high" &&
-      ollamaGptOssOff.provider === "generic" &&
-      ollamaGptOssOff.parameter === "effort" &&
-      ollamaGptOssOff.value === "off" &&
-      ollamaGptOssHigh.provider === "generic" &&
-      ollamaGptOssHigh.parameter === "effort" &&
-      ollamaGptOssHigh.value === "high" &&
+      prefixedGptOssOff.provider === "generic" &&
+      prefixedGptOssOff.parameter === "effort" &&
+      prefixedGptOssOff.value === "off" &&
+      prefixedGptOssHigh.provider === "generic" &&
+      prefixedGptOssHigh.parameter === "effort" &&
+      prefixedGptOssHigh.value === "high" &&
       bareGptOssHigh.provider === "generic" &&
       bareGptOssHigh.parameter === "effort" &&
       bareGptOssHigh.value === "high" &&
-      resolveModelFamilyGuidance("ollama/gpt-oss-20b").family === "generic" &&
+      resolveModelFamilyGuidance("opencode-go/gpt-oss-20b").family === "generic" &&
       resolveModelFamilyGuidance("gpt-oss-20b").family === "generic" &&
       resolveModelFamilyGuidance("openai/gpt-6.2-sol").family === "openai" &&
       resolveModelFamilyGuidance("openai-codex/gpt-6.2-astra").family === "openai",
-    JSON.stringify({ solOff, astraOff, solHigh, ollamaGptOssOff, ollamaGptOssHigh, bareGptOssHigh }),
+    JSON.stringify({ solOff, astraOff, solHigh, prefixedGptOssOff, prefixedGptOssHigh, bareGptOssHigh }),
   );
 }
 

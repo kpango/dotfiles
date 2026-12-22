@@ -39,14 +39,6 @@
           "effort": "low",
           "trigger": "cost_saver",
           "description": "Antigravity CLI Gemini 4 Hydrogen fast research fallback"
-        },
-        {
-          "provider": "ollama",
-          "model": "ollama/gpt-oss-20b",
-          "effort": "low",
-          "max_context_tokens": 65536,
-          "trigger": "token_exhaustion",
-          "description": "Local Ollama GPT-OSS 20B zero-cost offline fallback"
         }
       ]
     },
@@ -71,14 +63,6 @@
           "effort": "medium",
           "trigger": "token_exhaustion",
           "description": "Antigravity CLI Gemini 4 Hydrogen structured synthesis fallback"
-        },
-        {
-          "provider": "ollama",
-          "model": "ollama/qwen2.5-coder:32b",
-          "effort": "medium",
-          "max_context_tokens": 65536,
-          "trigger": "cost_saver",
-          "description": "Local Ollama Qwen 2.5 Coder 32B offline coding fallback"
         }
       ]
     },

@@ -13,37 +13,46 @@ on:
         required: true
         description: "DockerHub password"
 
+permissions: {}
+
 jobs:
   build:
     timeout-minutes: 180
+    # id-token and attestations are for the provenance and SBOM attestations of the pushed digest
+    # (.github/actions/docker); only this job gets them, the merge job and the top level do not.
     permissions:
+      attestations: write
       contents: read
+      id-token: write
       packages: write
     strategy:
       fail-fast: false
       matrix:
         arch:
-          - platform: linux/amd64
-            runner: ubuntu-latest
+          - runner: ubuntu-latest
             suffix: amd64
-          - platform: linux/arm64/v8
-            runner: ubuntu-24.04-arm
+          - runner: ubuntu-24.04-arm
             suffix: arm64
     runs-on: ${{ matrix.arch.runner }}
     environment: copilot
     steps:
+      # Free-disk-space only where it is needed. An image needs about twice its unpacked closure (the Nix
+      # store plus one uncompressed image tarball). nix build --dry-run reports 3.0 GiB unpacked for base,
+      # 4.7-5.0 GiB for go, rust and tools, 14.8 GiB for dev and under 2 GiB for the rest (x86_64). So the
+      # mid-size images only drop the Android SDK, the largest single item, dev gets the full cleanup and
+      # the small images none. Adjust the list if those sizes grow.
       - name: Free Disk Space (Ubuntu)
-        if: ${{ inputs.image_name == 'go' || inputs.image_name == 'rust' || inputs.image_name == 'env' || inputs.image_name == 'nix' || inputs.image_name == 'tools' || inputs.image_name == 'vald' || inputs.image_name == 'dev' }}
+        if: ${{ contains(fromJSON('["go","rust","tools","dev"]'), inputs.image_name) }}
         uses: endersonmenezes/free-disk-space@4516616667e257a13e9a7738695253958f4bb4c6 # v4.1.1
         with:
           remove_android: true
-          remove_dotnet: true
-          remove_haskell: true
-          remove_tool_cache: true
-          remove_swap: true
+          remove_dotnet: ${{ inputs.image_name == 'dev' }}
+          remove_haskell: ${{ inputs.image_name == 'dev' }}
+          remove_tool_cache: ${{ inputs.image_name == 'dev' }}
+          remove_swap: ${{ inputs.image_name == 'dev' }}
           remove_packages: "false"
           remove_packages_one_command: false
-          remove_folders: "/usr/share/swift /usr/share/miniconda /usr/share/az* /usr/local/lib/node_modules /usr/local/share/chromium /usr/local/share/powershell /usr/local/julia /usr/local/aws-cli /usr/local/aws-sam-cli /usr/share/gradle /usr/local/share/boost /opt/ghc /usr/share/dotnet"
+          remove_folders: ${{ inputs.image_name == 'dev' && '/usr/share/swift /usr/share/miniconda /usr/share/az* /usr/local/lib/node_modules /usr/local/share/chromium /usr/local/share/powershell /usr/local/julia /usr/local/aws-cli /usr/local/aws-sam-cli /usr/share/gradle /usr/local/share/boost /opt/ghc /usr/share/dotnet' || 'false' }}
           rm_cmd: "rmz"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,7 +70,6 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           # Dependabot PRs get no repository secrets (DOCKERHUB_PASS is empty), so build only.
           docker_push: ${{ github.actor != 'dependabot[bot]' }}
-          platform: ${{ matrix.arch.platform }}
           suffix: ${{ matrix.arch.suffix }}
 
   merge:

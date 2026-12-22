@@ -80,11 +80,20 @@
             && prev.haskellPackages.language-docker.version == "16.0.0";
           asset =
             if prev.stdenv.hostPlatform.isLinux then
-              {
-                os = "linux";
-                name = "x86_64";
-                hash = "sha256-xxh9uU7u7KlWUZpq8XGtwxRTlBoed3lh9uaA9pfIxQc=";
-              }
+              if prev.stdenv.hostPlatform.isAarch64 then
+                {
+                  # added with the aarch64-linux container images (nix/images); hash of the upstream
+                  # v2.15.1 asset, fetched with nix store prefetch-file
+                  os = "linux";
+                  name = "arm64";
+                  hash = "sha256-9hmO+AkPQE27dxq/7ghuuMSKwXfzDaf9NRCso1s0S10=";
+                }
+              else
+                {
+                  os = "linux";
+                  name = "x86_64";
+                  hash = "sha256-xxh9uU7u7KlWUZpq8XGtwxRTlBoed3lh9uaA9pfIxQc=";
+                }
             else if prev.stdenv.hostPlatform.isAarch64 then
               {
                 os = "macos";
@@ -115,6 +124,7 @@
               mainProgram = "hadolint";
               platforms = [
                 "aarch64-darwin"
+                "aarch64-linux"
                 "x86_64-darwin"
                 "x86_64-linux"
               ];
