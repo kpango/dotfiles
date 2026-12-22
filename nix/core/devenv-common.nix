@@ -182,7 +182,7 @@
     atuin = [ atuin ];
     # the NixOS workstations (workstation-packages.nix)
     pi = [ pi-coding-agent ];
-    # NixOS options/defaults (virtualisation.docker, services.ollama, security.sudo, programs.ssh, programs.git,
+    # NixOS options/defaults (virtualisation.docker, security.sudo, programs.ssh, programs.git,
     # programs.tmux, programs.zsh, programs.helix, ...). A registry for the layer check, not a package list.
     byModule = [
       diffutils
@@ -193,7 +193,6 @@
       helix
       ncurses
       nix
-      ollama
       openssl
       openssh
       perl

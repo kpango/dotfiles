@@ -34,8 +34,8 @@ format: \
 # form every committed zsh file here is already in -- without them `shfmt -w`
 # rewrites 9 of the 21 files on a clean tree. They are plain global
 # substitutions, so they also rewrite prose inside comments and strings: a
-# comment reading "dev + ollama + the laya sidecar" comes back as
-# "dev+ollama+the laya sidecar". Keep ` + ` and ` - ` out of comment prose (use
+# comment reading "dev + vald + the baz sidecar" comes back as
+# "dev+vald+the baz sidecar". Keep ` + ` and ` - ` out of comment prose (use
 # a comma or a word) so `make format/zsh && git diff --exit-code`, which is what
 # .github/workflows/zsh.yaml runs, stays a no-op.
 format/zsh:

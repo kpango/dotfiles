@@ -1,6 +1,5 @@
 {
   lib,
-  pkgs,
   username,
   ...
 }:
@@ -54,12 +53,4 @@
   home-manager.users.${username}.home.file.".config/ghostty/config.local".text = ''
     font-size = 16
   '';
-
-  # Local LLM serving is shared (modules/nixos/core/ollama.nix); this box runs it on the GPU.
-  # Strix Halo (gfx1151) is not in ROCm's official target list, so the override pins the ISA;
-  # 128 GB of unified memory is the point of this box.
-  services.ollama = {
-    package = pkgs.ollama-rocm;
-    rocmOverrideGfx = "11.5.1";
-  };
 }

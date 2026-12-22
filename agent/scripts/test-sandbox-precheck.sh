@@ -1217,7 +1217,7 @@ chmod +x "$BW_ARGS/bwrap"
 
 rm -f "$WORK/bw_args_vg.cli" "$WORK/bw_args_vg.fd6" "$WORK/bw_args_main.cli" "$WORK/bw_args_main.fd6"
 (
-  export HOME="$PA_HOME" PATH="$BW_ARGS:$SYSBIN" OLLAMA_API_KEY="secret-fd6-vg-98765"
+  export HOME="$PA_HOME" PATH="$BW_ARGS:$SYSBIN" OPENCODE_API_KEY="secret-fd6-vg-98765"
   unset XDG_CONFIG_HOME XDG_DATA_HOME ZDOTDIR PA_SANDBOX_ALLOW_NO_GUARD PA_SANDBOX_GUARD_SCRIPT PA_SANDBOX_GUARD_PREFIX
   # shellcheck source=/dev/null
   source "$PA"
@@ -1236,7 +1236,7 @@ check "pa_sandbox_verify_guard passes --args 6 -- and keeps secrets off CLI argv
 rm -f "$WORK/bw_args_vg.cli" "$WORK/bw_args_vg.fd6" "$WORK/bw_args_main.cli" "$WORK/bw_args_main.fd6"
 (
   cd "$PA_REPO" || exit 1
-  export HOME="$PA_HOME" PATH="$BW_ARGS:$SYSBIN" OLLAMA_API_KEY="secret-fd6-main-54321"
+  export HOME="$PA_HOME" PATH="$BW_ARGS:$SYSBIN" OPENCODE_API_KEY="secret-fd6-main-54321"
   unset XDG_CONFIG_HOME XDG_DATA_HOME ZDOTDIR PA_SANDBOX_ALLOW_NO_GUARD PA_SANDBOX_GUARD_SCRIPT PA_SANDBOX_GUARD_PREFIX
   # shellcheck source=/dev/null
   source "$PA"

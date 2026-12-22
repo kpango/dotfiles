@@ -118,7 +118,7 @@ assert list(d.glob("*.tmp")) == [], f"leftover tmp files: {list(d.glob('*.tmp'))
 PY
 
 # update-model-catalog.py _fetch_json_source guards: fixture/offline before URL validation,
-# SSRF private-IP/http rejection vs loopback ollama allowlist, ETag 304 reuse, bounded reads, and atomic cleanup.
+# SSRF private-IP/http rejection vs the opt-in loopback allowlist, ETag 304 reuse, bounded reads, and atomic cleanup.
 UPDATER="$ROOT/agent/scripts/update-model-catalog.py"
 check "update-model-catalog.py SSRF/ETag/offline/fixture/bounded/atomic guards" python3 -I - "$UPDATER" "$TMP/upd-test" <<'PY'
 import importlib.util, io, json, os, socket, sys, urllib.error, urllib.request
@@ -198,7 +198,7 @@ for bad_target in ("https://169.254.169.254/meta", "http://public.example/feed.j
     except ValueError:
         pass
 
-# 3d. Loopback HTTP is explicitly allowlisted ONLY for allow_loopback_http=True (ollama_tags_url)
+# 3d. Loopback HTTP is explicitly allowlisted ONLY for allow_loopback_http=True
 class FakeResp(io.BytesIO):
     def __enter__(self):
         return self

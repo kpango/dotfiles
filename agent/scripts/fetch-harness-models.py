@@ -13,7 +13,7 @@ Cache dir: $AGENT_MODEL_LIST_DIR, else $XDG_CACHE_HOME/agent-model-lists, else
 ~/.cache/agent-model-lists.
 
 Model ids are provider-qualified: pi -> "provider/id" selectors (anthropic,
-openai-codex, opencode-go, ollama), agy -> "antigravity-cli/<base id>".
+openai-codex, opencode-go), agy -> "antigravity-cli/<base id>".
 Claude and Hermes have no verified list command, so they are not fetched here.
 """
 

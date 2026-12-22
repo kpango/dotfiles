@@ -4,7 +4,7 @@
 - **Current Bridge**: `@estebanforge/pi-antigravity-bridge@1.16.0` (declared in `agent/harnesses/pi/settings.json` `packages`) via official `agy acp` / `stream-json`, paired with `agent/harnesses/pi/extensions/bridge-antigravity.ts` (`antigravity` tool / `/agy-cli`).
 - **ToS Boundary (Google Antigravity Section 6)**:
   - Interactive usage via official `agy acp` (`@estebanforge/pi-antigravity-bridge`) or explicit `antigravity` CLI delegation is scoped to human interactive sessions.
-  - Automated background/SWARM loops (`swarm-loop`, `swarm-graph`, `daemon_spawn`, `--every`/`--until`) MUST keep primary routing on direct API / OAuth-supported providers (`anthropic`, `openai`, `opencode-go`, `ollama`, `google`, `google-vertex`) rather than wrapping consumer Antigravity OAuth in unattended loops.
+  - Automated background/SWARM loops (`swarm-loop`, `swarm-graph`, `daemon_spawn`, `--every`/`--until`) MUST keep primary routing on direct API / OAuth-supported providers (`anthropic`, `openai`, `opencode-go`, `google`, `google-vertex`) rather than wrapping consumer Antigravity OAuth in unattended loops.
 - **Upstream Tracking Reminder**:
   - An open upstream issue in `earendil-works/pi` tracks **official native Google AI Ultra authentication support** in Pi.
   - Once that upstream PR/release merges into `@earendil-works/pi-coding-agent`:

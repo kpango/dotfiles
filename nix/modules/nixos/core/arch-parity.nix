@@ -36,7 +36,7 @@ in
   ];
 
   # dockers/limits.conf: the PAM-session limits are in security.nix; this is the same default for
-  # systemd-managed services (docker, k3s, ollama).
+  # systemd-managed services (docker, k3s).
   systemd.settings.Manager.DefaultLimitNOFILE = toString settings.system.fileDescriptorLimit;
   systemd.user.settings.Manager.DefaultLimitNOFILE = toString settings.system.fileDescriptorLimit;
 

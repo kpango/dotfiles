@@ -123,12 +123,12 @@ except Exception:
 try:
     m = loaded["models.json"]
     provs = m.get("providers", {})
-    assert isinstance(provs, dict) and "ollama" in provs
+    assert isinstance(provs, dict)
     if "opencode-go" in provs:
         assert "apiKey" not in provs["opencode-go"]
-    print("OK|models.json providers (ollama / optional opencode-go)")
+    print("OK|models.json providers (optional opencode-go)")
 except Exception:
-    print("INVALID|models.json providers (ollama / optional opencode-go)")
+    print("INVALID|models.json providers (optional opencode-go)")
 
 try:
     m = loaded["mcp.json"]

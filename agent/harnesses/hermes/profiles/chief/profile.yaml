@@ -9,7 +9,6 @@ model:
     ultrabrain: anthropic/claude-opus-5-5
     deep: openai/gpt-6.2-astra
     quick: opencode-go/deepseek-v4.1-flash
-    local: ollama/gpt-oss-20b
 toolsets:
   - file
   - terminal

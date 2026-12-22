@@ -3,7 +3,7 @@
 update-model-catalog.py — Daily SSoT Model Catalog Updater & Multi-Objective Pareto Optimizer.
 
 Fetches model metadata (pricing, context windows, availability) from public catalogs
-(LiteLLM, OpenRouter) and local endpoints (OpenCode Go, Ollama, antigravity-model-catalog.json),
+(LiteLLM, OpenRouter) and local endpoints (OpenCode Go, antigravity-model-catalog.json),
 computes tier-specific Pareto-optimal model rankings across (quality, cost_efficiency, speed,
 context_window) with cross-family independence between High (Maker) and XHigh (Checker), and
 deterministically syncs derived configs across all 4 harnesses (pi, claude, agy, hermes).
@@ -53,7 +53,6 @@ PROVIDER_HARNESS_HOSTING = {
     "openai": {"pi", "hermes"},
     "antigravity-cli": {"pi", "agy", "hermes"},
     "opencode-go": {"pi", "hermes"},
-    "ollama": {"pi", "hermes"},
     "typesafe": {"pi"},
     "local": {"pi"},
 }
@@ -950,7 +949,7 @@ def _infer_family(model_key: str) -> str:
         return "qwen"
     if "kimi" in low or "moonshot" in low:
         return "moonshot"
-    if low.startswith("ollama/") or low.startswith("local/"):
+    if low.startswith("local/"):
         return "local"
     return model_key.split("/", 1)[0] if "/" in model_key else "unknown"
 
@@ -980,7 +979,7 @@ def _heuristic_scores_from_metadata(model_id: str, ctx: int, inp_1m: float, out_
 
 
 # Providers whose models LiteLLM/OpenRouter list under their own (direct) vendor id. Subscription/local
-# providers (opencode-go, ollama, ...) re-host models with their own limits and pricing, so matching them
+# providers (opencode-go, ...) re-host models with their own limits and pricing, so matching them
 # by bare model id would import another vendor's context window and price.
 DIRECT_FEED_PROVIDERS = ("anthropic", "openai", "antigravity-cli")
 
@@ -1391,55 +1390,7 @@ def fetch_and_merge(catalog: dict, timeout: float = 5.0, *, today: dt.date | Non
                     models[full_id]["scores"] = _sanitize_scores(item["scores"], models[full_id].get("scores"))
             _ensure_pi_provider_model(catalog, "opencode-go", raw_mid, models[full_id]["display_name"], ctx, max_out, reasoning)
 
-    # 4. Local Ollama /api/tags (loopback HTTP explicitly allowlisted ONLY for ollama_tags_url)
-    ol_data, ol_src = _fetch_json_source(
-        sources.get("ollama_tags_url", ""),
-        "MODEL_CATALOG_OLLAMA_FIXTURE",
-        cache_dir / "ollama_tags.json",
-        timeout=min(timeout, 2.0),
-        allow_loopback_http=True,
-    )
-    notes.append(f"ollama: {ol_src}")
-    if isinstance(ol_data, dict) and isinstance(ol_data.get("models"), list):
-        for item in ol_data["models"]:
-            if not isinstance(item, dict) or not item.get("name"):
-                continue
-            mid = str(item["name"])
-            full_id = f"ollama/{mid}"
-            ctx, max_out = _clamp_candidate_context(
-                item.get("contextWindow"),
-                item.get("maxTokens"),
-                default_ctx=65536,
-                default_out=8192,
-            )
-            if full_id not in models:
-                models[full_id] = {
-                    "provider": "ollama",
-                    "model_id": mid,
-                    "family": "local",
-                    "display_name": f"{mid} (Local Ollama)",
-                    "harness_support": ["pi", "hermes"],
-                    "eligible_tiers": ["Low", "Medium"] if "coder" in mid else ["Low"],
-                    "local_fallback_only": True,
-                    "reasoning": False,
-                    "context_window": ctx,
-                    "max_output_tokens": min(max_out, ctx),
-                    "compaction_threshold": None,
-                    "pricing": {
-                        "input_per_1m": 0.0,
-                        "output_per_1m": 0.0,
-                        "cache_read_per_1m": 0.0,
-                        "cache_write_per_1m": 0.0,
-                        "subscription_included": True,
-                    },
-                    "scores": _heuristic_scores_from_metadata(mid, ctx, 0.0, 0.0, False),
-                    "status": "candidate",
-                    "source": "ollama",
-                }
-                notes.append(f"ollama: discovered local {full_id}")
-            _ensure_pi_provider_model(catalog, "ollama", mid, models[full_id]["display_name"], ctx, max_out, False)
-
-    # 5. Local antigravity-model-catalog.json
+    # 4. Local antigravity-model-catalog.json
     ag_fixture = os.environ.get("MODEL_CATALOG_ANTIGRAVITY_FIXTURE", "").strip()
     ag_candidates = [_expand_path(ag_fixture)] if ag_fixture else [
         _expand_path(p) for p in sources.get("local_catalog_paths", [])
@@ -1524,7 +1475,7 @@ def fetch_and_merge(catalog: dict, timeout: float = 5.0, *, today: dt.date | Non
     else:
         notes.append("antigravity-local: not found")
 
-    # 6. Optional models.dev feed (ONLY when explicitly configured in update_sources or fixture env)
+    # 5. Optional models.dev feed (ONLY when explicitly configured in update_sources or fixture env)
     md_url = str(sources.get("models_dev_url", "") or "").strip()
     md_fixture = os.environ.get("MODEL_CATALOG_MODELS_DEV_FIXTURE", "").strip()
     if md_url or md_fixture:
