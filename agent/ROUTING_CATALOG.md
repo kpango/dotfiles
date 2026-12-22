@@ -38,7 +38,7 @@ User Goal / Prompt
 | `nix-expert`            | `nix-patterns`                                   | Nix flakes, derivations, overlays, home-manager, reproducible environments        | `inherit` (`high`)         |
 | `github-actions-expert` | `github-actions-patterns`, `deployment-patterns` | GitHub Actions workflows, SHA pinning, OIDC, `actionlint`/`zizmor` hardening      | `inherit` (`high`)         |
 | `proto-expert`          | `protobuf-patterns`                              | Protobuf schema design, `buf lint/breaking`, gRPC service patterns, codegen       | `inherit` (`high`)         |
-| `ann-perf-engineer`     | `ann-benchmark-patterns`                         | ANN vector search (ArcFlare/NGT) SIMD distance kernels, ann-benchmarks Pareto     | `inherit` (`high`)         |
+| `ann-expert`            | `ann-benchmark-patterns`                         | ANN architecture (Vamana/HNSW/quantization/OOD/ArcFlare), SIMD kernels, VIBE/ann-benchmarks | `inherit` (`high`)         |
 | `arch-ops`              | —                                                | Arch Linux operations (pacman/AUR, systemd, Hyprland/Wayland, Docker containerd)  | `low` (`medium`)           |
 | `unifi-expert`          | `unifi-api`                                      | UniFi/UDM Pro network ops: GatewayConfigurationError, GeoIP, API config integrity | `high` (`high`)            |
 
@@ -107,7 +107,7 @@ All 8 adversarial reviewers run immediately before Phase 5 / G5 Gate on the comp
 | Nix, flake, `*.nix`                              | Nix Infra      | `nix-expert`                          | `nix-patterns`                        | `infra-config-adversarial-reviewer`, `nix eval/build`                                       |
 | CI, Workflow, GitHub Actions                     | CI/CD          | `github-actions-expert`               | `github-actions-patterns`             | `actionlint`, `zizmor`, `infra-config-adversarial-reviewer`                                 |
 | Protobuf, gRPC, `*.proto`                        | Schema         | `proto-expert`                        | `protobuf-patterns`                   | `buf lint`, `buf breaking`, Vald Law 1                                                      |
-| Benchmark, perf, pprof, SIMD                     | Perf Eng       | `perf-analyzer` / `ann-perf-engineer` | `benchmark`, `ann-benchmark-patterns` | `perf-simd-adversarial-reviewer`, criterion                                                 |
+| Benchmark, perf, pprof, SIMD, ANN, OOD           | Perf / ANN Eng | `perf-analyzer` / `ann-expert`        | `benchmark`, `ann-benchmark-patterns` | `perf-simd-adversarial-reviewer`, criterion                                                 |
 | Security, CVE, auth, secret                      | Security Audit | `security-audit`                      | `security-review`, `security-scan`    | `security-adversarial-reviewer`, `semgrep-scan.sh`                                          |
 | Bug, failure, panic, crash                       | Root-Cause Fix | `debugger`                            | — (Fixer clean slate)                 | `make test`, independent verification                                                       |
 | Vald, `vdaas/vald`                               | Vald Core      | `vald-reviewer`                       | — (`vald-guard` ext)                  | Vald Laws 1–5, config sync, `make test`                                                     |

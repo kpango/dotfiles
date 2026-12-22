@@ -1,6 +1,6 @@
 ---
 name: ann-benchmark-patterns
-description: ann-benchmarks規約とSIMD最適化の参照。実装は ann-perf-engineer agent に委譲。
+description: ann-benchmarks規約とSIMD最適化の参照。実装は ann-expert agent に委譲。
 trigger: /ann-benchmark-patterns
 ---
 
