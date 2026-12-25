@@ -1,0 +1,45 @@
+name: GitHub Actions Workflow Linter
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/**"
+      - ".github/actions/**"
+  pull_request:
+    paths:
+      - ".github/workflows/**"
+      - ".github/actions/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workflows-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workflow-lint:
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Run in the image via docker run (not a job container): the Nix-built image is not an
+      # FHS distro, so GitHub's runner-injected node runtime for actions/checkout cannot exec in it.
+      - name: Lint workflows in kpango/go
+        run: |
+          docker run --rm \
+            --volume "$PWD:/workspace" \
+            --workdir /workspace \
+            --user root \
+            kpango/go:nightly \
+            sh -c 'git config --global --add safe.directory /workspace && make workflow/lint'

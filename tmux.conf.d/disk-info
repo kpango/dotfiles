@@ -1,0 +1,13 @@
+#!/bin/sh
+if [ -x "$HOME/.zcache/tmux-pane-info" ]; then
+  exec "$HOME/.zcache/tmux-pane-info" disk
+fi
+df -Pk / 2>/dev/null | awk 'NR==2{
+  used_kb=$3+0; total_kb=$2+0
+  pct=(total_kb>0) ? int(used_kb*100/total_kb) : 0
+  used=int(used_kb/1048576); total=int(total_kb/1048576)
+  if (pct >= 90) color="#f38ba8"
+  else if (pct >= 70) color="#f9e2af"
+  else color="#a6e3a1"
+  printf "#[fg=%s]%s/%sGB", color, used, total
+}'

@@ -1,0 +1,213 @@
+name: "Build docker images"
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "*.*.*"
+      - "v*.*.*"
+      - "*.*.*-*"
+      - "v*.*.*-*"
+    paths:
+      - "dockers/**"
+      - "nix/**"
+      - "Makefile"
+      - "Makefile.d/**"
+      - ".github/workflows/**"
+      - ".github/actions/**"
+      # Home-manager dotfiles baked into the images, read from the repo root at evaluation time
+      - "desktop/**"
+      - "tmux.conf"
+      - "tmux.conf.d/**"
+      - "zshrc"
+      - "zshenv"
+      - "gitconfig"
+      - "gpg-agent.conf"
+      - "gitattributes"
+      - ".gitignore"
+      - "go.env"
+      - "herdr/**"
+      - "zsh/**"
+      - "zfunc/**"
+      - "agent/**"
+  pull_request:
+    paths:
+      - "dockers/**"
+      - "nix/**"
+      - "Makefile"
+      - "Makefile.d/**"
+      - ".github/workflows/**"
+      - ".github/actions/**"
+      # Home-manager dotfiles baked into the images, read from the repo root at evaluation time
+      - "desktop/**"
+      - "tmux.conf"
+      - "tmux.conf.d/**"
+      - "zshrc"
+      - "zshenv"
+      - "gitconfig"
+      - "gpg-agent.conf"
+      - "gitattributes"
+      - ".gitignore"
+      - "go.env"
+      - "herdr/**"
+      - "zsh/**"
+      - "zfunc/**"
+      - "agent/**"
+  workflow_dispatch:
+  schedule:
+    - cron: "0 23 * * *"
+
+# Pull-request updates supersede older runs of the same ref. Pushes to main, scheduled, manual and tag
+# runs are publishing runs and are never cancelled: the change planner diffs against the previous push,
+# so cancelling a run would leave the images it skipped unpublished until the nightly rebuild.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+# Shape of the pipeline (expected effect on wall-clock time; nothing here was measured on CI):
+#   changes -> images (all toolchain images x 2 architectures, in parallel) -> dev
+# The images no longer depend on one another: unlike the Dockerfile builds (FROM kpango/base ...), a Nix
+# image shares nothing with the others except store paths, which each job substitutes from cache.nixos.org
+# or the Magic Nix Cache. The old base -> toolchains -> tools chain therefore only added serial job
+# start-up time. dev still waits for every other image, because it is the union of their closures and
+# substitutes the paths those jobs just built instead of building them again.
+jobs:
+  # Plans what to build. Schedule, manual runs, tags and changes to this pipeline build everything. For
+  # any other change the derivation path of every image is compared with the base commit: an image whose
+  # derivation did not change is identical to the one already published, so it is skipped (an edit that
+  # no image reads builds nothing; a change to one toolchain rebuilds that toolchain and dev, which also
+  # rebuilds whenever the repo source it embeds changes). Nix is only
+  # installed when such a comparison is needed.
+  changes:
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.plan.outputs.images }}
+      dev: ${{ steps.plan.outputs.dev }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Scope the change
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_VAR: ${{ github.ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base=""
+          case "$EVENT_NAME" in
+            pull_request) base="$PR_BASE_SHA" ;;
+            push) case "$GITHUB_REF_VAR" in refs/heads/*) base="$PUSH_BEFORE_SHA" ;; esac ;;
+          esac
+
+          # mode: all (build everything) | eval (compare derivations) | none (nothing here can change an image).
+          # Schedule, manual runs, tags and any doubt (no base commit, unreachable base, empty diff) build everything.
+          mode=all
+          if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ] \
+             && git fetch --no-tags --depth=1 --quiet origin "$base" \
+             && files=$(git diff --name-only "$base" HEAD) && [ -n "$files" ]; then
+            mode=none
+            while IFS= read -r f; do
+              case "$f" in
+                # the build pipeline itself: verify every image
+                .github/workflows/docker-*|.github/actions/*|Makefile.d/docker.mk) mode=all; break ;;
+                # no effect on any image
+                .github/workflows/*|dockers/*.Dockerfile) ;;
+                # everything else can only matter through the derivations it changes
+                *) mode="eval" ;;
+              esac
+            done <<< "$files"
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Nix
+        if: steps.scope.outputs.mode == 'eval'
+        uses: ./.github/actions/nix-setup
+        with:
+          cache: "false"
+
+      - name: Plan image builds
+        id: plan
+        env:
+          MODE: ${{ steps.scope.outputs.mode }}
+          BASE: ${{ steps.scope.outputs.base }}
+        run: |
+          set -euo pipefail
+          # Heaviest first: matrix jobs start in this order when the concurrent-job limit queues some of them.
+          non_dev="rust tools go k8s gcloud base docker dart zig nim nix vald"
+
+          # An image is unchanged when its derivation path is identical on both architectures: Nix derivation
+          # paths hash every input, so equal paths mean a bit-identical image already in the registry.
+          sel=" $non_dev dev "
+          if [ "$MODE" = none ]; then
+            sel=" "
+          elif [ "$MODE" = eval ]; then
+            # shellcheck disable=SC2016 # ${n} is Nix syntax
+            expr='ps: builtins.listToAttrs (map (n: { name = n; value = ps.${n}.drvPath; }) (builtins.filter (n: builtins.substring 0 6 n == "image-") (builtins.attrNames ps)))'
+            drvs() {
+              for sys in x86_64-linux aarch64-linux; do
+                nix eval --json "$1#packages.$sys" --apply "$expr" || return 1
+              done | jq -sc .
+            }
+            # an evaluation error on either side leaves the full set selected
+            if head_drvs=$(drvs "git+file://$PWD?dir=nix") && base_drvs=$(drvs "git+file://$PWD?rev=$BASE&dir=nix"); then
+              sel=" "
+              for n in $non_dev dev; do
+                [ "$(jq -c --arg k "image-$n" '[.[][$k]]' <<< "$head_drvs")" = "$(jq -c --arg k "image-$n" '[.[][$k]]' <<< "$base_drvs")" ] || sel="$sel$n "
+              done
+            fi
+          fi
+
+          images=()
+          for n in $non_dev; do case "$sel" in *" $n "*) images+=("$n") ;; esac; done
+          {
+            echo "images=$(jq -cn '$ARGS.positional' --args "${images[@]}")"
+            # dev is the union of every toolchain: any changed image rebuilds it
+            echo "dev=$([ "$sel" != " " ] && echo true || echo false)"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  images:
+    needs: changes
+    if: ${{ needs.changes.outputs.images != '[]' }}
+    # A called workflow cannot hold more permissions than its caller: these are the build job's, including
+    # the attestation ones (see docker-reusable.yaml).
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.changes.outputs.images) }}
+    uses: ./.github/workflows/docker-reusable.yaml
+    with:
+      image_name: ${{ matrix.image }}
+    secrets:
+      DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USER }}
+      DOCKERHUB_PASS: ${{ secrets.DOCKERHUB_PASS }}
+
+  dev:
+    needs: [changes, images]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.dev == 'true' }}
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write
+      packages: write
+    uses: ./.github/workflows/docker-reusable.yaml
+    with:
+      image_name: dev
+    secrets:
+      DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USER }}
+      DOCKERHUB_PASS: ${{ secrets.DOCKERHUB_PASS }}
