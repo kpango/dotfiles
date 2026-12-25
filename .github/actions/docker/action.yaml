@@ -63,7 +63,7 @@ runs:
     # against a local registry: 0 uploads, and no re-compression, when the database is present).
     - name: Restore skopeo blob-info cache
       if: inputs.operation == 'build' && inputs.docker_push == 'true'
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         path: ${{ runner.temp }}/skopeo-data/containers/cache
         key: skopeo-blobs-${{ inputs.image_name }}-${{ inputs.suffix }}-${{ github.run_id }}
