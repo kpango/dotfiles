@@ -24,13 +24,14 @@ if (($+commands[kubectl])); then
 			[[ -z "$_s" ]] && _s="$words[1]"
 			local _cf="$ZCACHE_DIR/combined_completion.zsh"
 			if [[ ! -f "$_cf" ]]; then
-				local -a _cmds
+				local -a _cmds _to=()
+				if (($+commands[timeout])); then _to=(timeout 10); elif (($+commands[gtimeout])); then _to=(gtimeout 10); fi
 				for _cmd in kubectl kind k3d helm skaffold linkerd kustomize k9s; do
 					(($+commands[$_cmd])) && _cmds+=("$_cmd")
 				done
 				if ((${#_cmds[@]} > 0)); then
 					for _cmd in "${_cmds[@]}"; do
-						timeout 10 "$_cmd" completion zsh 2>/dev/null
+						"${_to[@]}" "$_cmd" completion zsh 2>/dev/null
 						print -r -- ""
 					done >"${_cf}.tmp.$$" &&
 						command mv -f "${_cf}.tmp.$$" "$_cf" &&

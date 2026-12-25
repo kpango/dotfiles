@@ -10,7 +10,18 @@ fzf-z-search() {
 	local res
 	res=$(fc -rl 1 2>/dev/null | fzf --no-sort +m -n '2..' --tiebreak=index --query="${BUFFER}" </dev/tty)
 	if [[ -n "$res" ]]; then
-		BUFFER="${res##* }"
+		# fc -l prefixes entries with a number and escapes newlines; fetch the
+		# selected event from $history to restore the original multi-line command.
+		if [[ "$res" =~ '^[[:space:]]*([0-9]+)[*]?[[:space:]]+(.*)$' ]]; then
+			local _hist_num="${match[1]}"
+			if [[ -n "${history[$_hist_num]-}" ]]; then
+				BUFFER="${history[$_hist_num]}"
+			else
+				BUFFER="${match[2]}"
+			fi
+		else
+			BUFFER="$res"
+		fi
 		CURSOR=$#BUFFER
 		zle redisplay
 	fi

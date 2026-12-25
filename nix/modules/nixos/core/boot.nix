@@ -51,7 +51,7 @@
   # High-performance Sysctls
   boot.kernel.sysctl = settings.system.kernel.sysctl;
 
-  # /var/tmp as a small tmpfs (Arch chroot*.sh); a host that mounts it itself (tr) wins.
+  # /var/tmp as a small tmpfs (Arch chroot*.sh); an ordinary host definition wins.
   fileSystems."/var/tmp" = lib.mkDefault {
     device = "tmpfs";
     fsType = "tmpfs";

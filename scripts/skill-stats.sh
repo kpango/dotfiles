@@ -141,7 +141,8 @@ record_start() {
 
   local ts
   ts="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-  local event_id="evt-$(date +%s%N 2>/dev/null || date +%s)-${RANDOM}"
+  local event_id
+  event_id="evt-$(date +%s%N 2>/dev/null || date +%s)-${RANDOM}"
 
   echo "EVENT_ID=$event_id"
   echo "TIMESTAMP=$ts"
@@ -532,6 +533,10 @@ else:
 
 # Main dispatcher
 cmd="${1:-help}"
+case "$cmd" in
+  record-start|record-end|get|register-revision)
+    [[ "${2:-}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "${2:-}" != *..* ]] || { echo "invalid skill_name: ${2:-}" >&2; exit 1; } ;;
+esac
 shift || true
 
 case "$cmd" in

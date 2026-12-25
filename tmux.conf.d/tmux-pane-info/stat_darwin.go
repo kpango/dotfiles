@@ -44,24 +44,29 @@ func openBuf(path []byte, flags int) (int, syscall.Errno) {
 	return fd, 0
 }
 
-func diskUsageGB() (used, total uint64, ok bool) {
+func diskUsageGB() (used, total uint64, pct int, ok bool) {
 	var stat syscall.Statfs_t
 	if err := syscall.Statfs("/", &stat); err != nil {
-		return 0, 0, false
+		return 0, 0, 0, false
 	}
 	bsize := uint64(stat.Bsize)
-	total = (stat.Blocks * bsize) / (1024 * 1024 * 1024)
-	free := (stat.Bfree * bsize) / (1024 * 1024 * 1024)
-	return total - free, total, true
+	totalBytes := stat.Blocks * bsize
+	freeBytes := stat.Bfree * bsize
+	pct = diskUsagePct(totalBytes, freeBytes)
+	var usedBytes uint64
+	if totalBytes > freeBytes {
+		usedBytes = totalBytes - freeBytes
+	}
+	return usedBytes / (1024 * 1024 * 1024), totalBytes / (1024 * 1024 * 1024), pct, true
 }
 
 func diskSegment() {
-	used, total, ok := diskUsageGB()
+	used, total, pct, ok := diskUsageGB()
 	if !ok {
 		return
 	}
 	var buf [64]byte
-	os.Stdout.Write(appendDiskUsage(buf[:0], used, total))
+	os.Stdout.Write(appendDiskUsage(buf[:0], used, total, pct))
 }
 
 func rightSegment() {
@@ -75,7 +80,7 @@ func rightSegment() {
 		0, false,
 		ramTenths,
 		gpuMetrics{}, false,
-		0, 0, false,
+		0, 0, 0, false,
 		kube,
 	))
 }

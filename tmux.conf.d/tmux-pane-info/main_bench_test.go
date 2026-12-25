@@ -3,6 +3,8 @@ package main
 import (
 	"io"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -301,8 +303,12 @@ func TestColorAndFormatHelpers(t *testing.T) {
 	if got := string(appendTempC(nil, 9)); got != " 9C" {
 		t.Fatalf("appendTempC(9) = %q", got)
 	}
-	if got := string(appendDiskUsage(nil, 75, 100)); got != "#[fg=#f9e2af]75/100GB" {
-		t.Fatalf("appendDiskUsage(75,100) = %q", got)
+	if got := string(appendDiskUsage(nil, 75, 100, 75)); got != "#[fg=#f9e2af]75/100GB" {
+		t.Fatalf("appendDiskUsage(75,100,75) = %q", got)
+	}
+	// Rounding the displayed GiB down must not hide a raw-KiB utilization >=90%.
+	if got := string(appendDiskUsage(nil, 0, 1, 96)); got != "#[fg=#f38ba8]0/1GB" {
+		t.Fatalf("appendDiskUsage(0,1,96) = %q", got)
 	}
 }
 
@@ -485,8 +491,8 @@ func TestBuildRightStatus(t *testing.T) {
 
 	// Test 1: Stack buffer vs nil buffer produce identical output
 	var buf [512]byte
-	outStack := string(buildRightStatus(buf[:0], 250, 48, true, 450, gpu, true, 50, 100, true, "my-kube"))
-	outNil := string(buildRightStatus(nil, 250, 48, true, 450, gpu, true, 50, 100, true, "my-kube"))
+	outStack := string(buildRightStatus(buf[:0], 250, 48, true, 450, gpu, true, 50, 100, 50, true, "my-kube"))
+	outNil := string(buildRightStatus(nil, 250, 48, true, 450, gpu, true, 50, 100, 50, true, "my-kube"))
 	if outStack != outNil {
 		t.Fatalf("buildRightStatus stack buffer output does not match nil buffer output:\nstack: %q\nnil:   %q", outStack, outNil)
 	}
@@ -502,10 +508,212 @@ func TestBuildRightStatus(t *testing.T) {
 	}
 
 	// Test 3: Minimal without optional metrics
-	outMin := string(buildRightStatus(buf[:0], 50, 0, false, 200, gpuMetrics{}, false, 0, 0, false, ""))
+	outMin := string(buildRightStatus(buf[:0], 50, 0, false, 200, gpuMetrics{}, false, 0, 0, 0, false, ""))
 	for _, omitted := range []string{"GPU:", "VRAM:", "VOL:", "⎈"} {
 		if strings.Contains(outMin, omitted) {
 			t.Errorf("minimal output should not contain %q", omitted)
 		}
+	}
+}
+
+func TestKubeCacheKeyIncludesPathsAndColors(t *testing.T) {
+	k1 := kubeCacheKey("green", "brightcyan", []string{"/tmp/a"})
+	k2 := kubeCacheKey("green", "brightcyan", []string{"/tmp/b"})
+	if k1 == k2 {
+		t.Fatalf("kubeCacheKey did not change with KUBECONFIG paths: %q", k1)
+	}
+	if k3 := kubeCacheKey("red", "brightcyan", []string{"/tmp/b"}); k3 == k2 {
+		t.Fatalf("kubeCacheKey did not change with colours: %q", k3)
+	}
+	// Relative KUBECONFIG paths must bind to their resolved working directory.
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k4 := kubeCacheKey("green", "brightcyan", []string{"./kubeconfig"}); k4 != "v3|green|brightcyan|"+wd+"/kubeconfig" {
+		t.Fatalf("relative path key = %q", k4)
+	}
+}
+
+func TestReadKubeCacheValidatesKey(t *testing.T) {
+	p := t.TempDir() + "/tmux-kube-out"
+	key := "v3|green|brightcyan|/tmp/a"
+	if err := os.WriteFile(p, []byte(key+"\n#[fg=blue]ctx\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	nt := append([]byte(p), 0)
+	if got, ok := readKubeCache(nt, key, nil); !ok || string(got) != "#[fg=blue]ctx" {
+		t.Fatalf("readKubeCache mismatch: ok=%v got=%q", ok, got)
+	}
+	if _, ok := readKubeCache(nt, "v3|green|brightcyan|/tmp/b", nil); ok {
+		t.Fatal("readKubeCache accepted a different KUBECONFIG key")
+	}
+	// A cache larger than the fixed read buffer must be rejected (no partial output).
+	long := make([]byte, 5000)
+	for i := range long {
+		long[i] = 'x'
+	}
+	p2 := t.TempDir() + "/tmux-kube-out-large"
+	if err := os.WriteFile(p2, append([]byte(key+"\n"), long...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := readKubeCache(append([]byte(p2), 0), key, nil); ok {
+		t.Fatal("readKubeCache accepted a truncated oversized record")
+	}
+	p3 := t.TempDir() + "/tmux-kube-out-unterminated"
+	if err := os.WriteFile(p3, []byte(key+"\npartial"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := readKubeCache(append([]byte(p3), 0), key, nil); ok {
+		t.Fatal("readKubeCache accepted an unterminated record")
+	}
+}
+
+func TestEscapeKubeKey(t *testing.T) {
+	if got := escapeKubeKey("a%b\nc\x1fd"); got != "a%25b%0Ac%1Fd" {
+		t.Fatalf("escapeKubeKey = %q", got)
+	}
+}
+
+func TestKubeKeyResolvesSymlinkBeforeDotDot(t *testing.T) {
+	td := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(td, "real", "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(td, "real", "file"), []byte("real"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(td, "file"), []byte("lexical"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(td, "real", "sub"), filepath.Join(td, "link")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	viaLink := kubeCacheKey("green", "brightcyan", []string{td + "/link/../file"})
+	direct := kubeCacheKey("green", "brightcyan", []string{filepath.Join(td, "real", "file")})
+	lexical := kubeCacheKey("green", "brightcyan", []string{filepath.Join(td, "file")})
+	if viaLink != direct {
+		t.Fatalf("symlink path key %q != physical target key %q", viaLink, direct)
+	}
+	if viaLink == lexical {
+		t.Fatalf("symlink path key collided with lexical file: %q", viaLink)
+	}
+}
+
+func TestDiskUsagePctOverflowSafe(t *testing.T) {
+	const piB uint64 = 1 << 50
+	if got := diskUsagePct(200*piB, 20*piB); got != 90 {
+		t.Fatalf("diskUsagePct(200PiB used 180PiB) = %d, want 90", got)
+	}
+	if got := diskUsagePct(100, 4); got != 96 {
+		t.Fatalf("diskUsagePct(100,4) = %d, want 96", got)
+	}
+	if got := diskUsagePct(0, 0); got != 0 {
+		t.Fatalf("diskUsagePct(0,0) = %d, want 0", got)
+	}
+}
+
+func TestKubeShellCacheKeyInterop(t *testing.T) {
+	zsh, err := exec.LookPath("zsh")
+	if err != nil {
+		t.Skip("zsh not available")
+	}
+	kubeScript, err := filepath.Abs("../kube")
+	if err != nil {
+		t.Fatal(err)
+	}
+	td := t.TempDir()
+	bin := filepath.Join(td, "bin")
+	cache := filepath.Join(td, "cache")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		"kubectl": "#!/bin/sh\necho call >> \"$KUBECTL_LOG\"\ncase \"$*\" in *current-context*) printf '%s\\n' \"$FAKE_CTX\";; *jsonpath*) printf '%s\\n' \"$FAKE_NS\";; esac\n",
+		"timeout": "#!/bin/sh\necho \"$1\" >> \"$TIMEOUT_LOG\"\nshift\nexec \"$@\"\n",
+	} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"a%b.yaml", "b.yaml"} {
+		if err := os.WriteFile(filepath.Join(td, name), []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(cfg, ctx, ns string) string {
+		t.Helper()
+		cmd := exec.Command(zsh, kubeScript)
+		cmd.Dir = td
+		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "XDG_CACHE_HOME="+cache,
+			"KUBECONFIG=./"+cfg, "FAKE_CTX="+ctx, "FAKE_NS="+ns,
+			"TIMEOUT_LOG="+filepath.Join(td, "timeout.log"), "KUBECTL_LOG="+filepath.Join(td, "kubectl.log"))
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("zsh kube failed: %v: %s", err, out)
+		}
+		return strings.TrimRight(string(out), "\n")
+	}
+	if got := run("a%b.yaml", "ctxA", "nsA"); !strings.HasSuffix(got, "]ctxA#[fg=colour250]:#[fg=brightcyan]nsA") {
+		t.Fatalf("first kube output = %q", got)
+	}
+	raw, err := os.ReadFile(filepath.Join(cache, "tmux-kube-out"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.SplitN(string(raw), "\n", 2)
+	wantKey := kubeCacheKey("green", "brightcyan", []string{filepath.Join(td, "a%b.yaml")})
+	if lines[0] != wantKey {
+		t.Fatalf("zsh cache key = %q, Go kubeCacheKey = %q", lines[0], wantKey)
+	}
+	calls := func() int {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(td, "kubectl.log"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(strings.Split(strings.TrimSpace(string(b)), "\n"))
+	}
+	if got := run("a%b.yaml", "ctxA", "nsA"); !strings.Contains(got, "ctxA") {
+		t.Fatalf("same-key cache hit = %q", got)
+	}
+	if got := calls(); got != 2 {
+		t.Fatalf("same-key cache hit ran kubectl %d times, want 2", got)
+	}
+	if got := run("b.yaml", "ctxB", "nsB"); !strings.Contains(got, "ctxB") || !strings.Contains(got, "nsB") {
+		t.Fatalf("KUBECONFIG switch served stale cache: %q", got)
+	}
+	if got := run("a%b.yaml", "ctxA", "nsA"); !strings.Contains(got, "ctxA") {
+		t.Fatalf("switch back served stale cache: %q", got)
+	}
+	// Deleting the cached source must invalidate the cache.
+	if err := os.Remove(filepath.Join(td, "a%b.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if got := run("a%b.yaml", "ctxAfterDelete", "nsAfterDelete"); !strings.Contains(got, "ctxAfterDelete") {
+		t.Fatalf("deleted source served stale cache: %q", got)
+	}
+	// Malformed records for the current key (extra unterminated line, extra blank
+	// line) must be rejected and trigger a fresh kubectl read.
+	cacheFile := filepath.Join(cache, "tmux-kube-out")
+	bKey := kubeCacheKey("green", "brightcyan", []string{filepath.Join(td, "b.yaml")})
+	for name, payload := range map[string]string{
+		"extra-unterminated": bKey + "\nSTALE\nEXTRA",
+		"extra-blank-line":   bKey + "\nSTALE\n\n",
+		"unterminated":       bKey + "\nSTALE",
+	} {
+		if err := os.WriteFile(cacheFile, []byte(payload), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		before := calls()
+		if got := run("b.yaml", "ctxB", "nsB"); strings.Contains(got, "STALE") {
+			t.Fatalf("%s cache served stale output: %q", name, got)
+		}
+		if after := calls(); after == before {
+			t.Fatalf("%s cache was accepted (kubectl calls %d -> %d)", name, before, after)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(td, "timeout.log")); err != nil {
+		t.Fatalf("expected timeout wrapper to be selected: %v", err)
 	}
 }

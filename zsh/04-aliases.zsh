@@ -184,8 +184,8 @@ zsync_state() {
 	fi
 	local _tmpdir="${TMPDIR:-${XDG_RUNTIME_DIR:-/tmp}}"
 	if [[ -d "$_tmpdir" ]]; then
-		"${_rm[@]:-rm}" "$_tmpdir"/fzf-* 2>/dev/null
-		"${_rm[@]:-rm}" "$_tmpdir"/.pin-* 2>/dev/null
+		local -a _zrt=("$_tmpdir"/fzf-*(N) "$_tmpdir"/.pin-*(N))
+		((${#_zrt})) && "${_rm[@]:-rm}" "${_zrt[@]}" 2>/dev/null
 	fi
 
 	printf 'Dotfiles runtime state synchronized successfully.\n'

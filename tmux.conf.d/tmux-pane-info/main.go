@@ -27,17 +27,21 @@ package main
 
 import (
 	"bytes"
+	"math/bits"
 	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"unicode/utf8"
 )
 
 var (
-	homeDir       string
-	cacheDir      string
-	cacheFilePath string // base path; actual cache = cacheFilePath + "." + fnv32hex(dir)
-	kubeCachePath string
+	homeDir             string
+	cacheDir            string
+	cacheFilePath       string // base path; actual cache = cacheFilePath + "." + fnv32hex(dir)
+	kubeCachePath       string
+	defaultKubeCacheKey string
 )
 
 var gitdirPrefix = []byte("gitdir: ")
@@ -626,7 +630,6 @@ func defaultKubeConfigPaths() []string {
 	if env := os.Getenv("KUBECONFIG"); env != "" {
 		var paths []string
 		for _, p := range bytes.Split([]byte(env), []byte{os.PathListSeparator}) {
-			p = bytes.TrimSpace(p)
 			if len(p) > 0 {
 				paths = append(paths, string(p))
 			}
@@ -781,60 +784,137 @@ func loadKubeContext(sources []string) (ctx, ns string) {
 	return targetCtx, "default"
 }
 
+// escapeKubeKey percent-escapes the few bytes that would make a cache-key
+// component ambiguous (path separator, record delimiter, percent itself).
+func escapeKubeKey(s string) string {
+	s = strings.ReplaceAll(s, "%", "%25")
+	s = strings.ReplaceAll(s, "\n", "%0A")
+	s = strings.ReplaceAll(s, "\x1f", "%1F")
+	return s
+}
+
+// resolveKubePath resolves symlinks before collapsing "..", then makes the
+// result absolute. Missing paths fall back to lexical normalisation.
+func resolveKubePath(src string) string {
+	if real, err := filepath.EvalSymlinks(src); err == nil {
+		if abs, err := filepath.Abs(real); err == nil {
+			return abs
+		}
+		return real
+	}
+	if abs, err := filepath.Abs(src); err == nil {
+		return abs
+	}
+	return src
+}
+
+// kubeCacheKey binds a cache entry to the resolved KUBECONFIG paths and colours,
+// so switching files, directories (relative paths), or foregrounds cannot serve
+// another configuration's output.
+func kubeCacheKey(ctxFg, nsFg string, sources []string) string {
+	key := "v3|" + escapeKubeKey(ctxFg) + "|" + escapeKubeKey(nsFg) + "|"
+	for i, src := range sources {
+		if i > 0 {
+			key += "\x1f"
+		}
+		key += escapeKubeKey(resolveKubePath(src))
+	}
+	return key
+}
+
+// readKubeCache appends the cached segment to dst when the NUL-terminated cache
+// file is exactly key "\n" output "\n". Complete, single-line records only.
+func readKubeCache(kpNT []byte, key string, dst []byte) ([]byte, bool) {
+	fd, errno := openBuf(kpNT, syscall.O_RDONLY)
+	if errno != 0 {
+		return dst, false
+	}
+	var buf [4096]byte
+	n := 0
+	tooBig := false
+	for {
+		if n == len(buf) {
+			var one [1]byte
+			r, err := syscall.Read(fd, one[:])
+			if err == syscall.EINTR {
+				continue
+			}
+			if r > 0 || err != nil {
+				tooBig = true
+			}
+			break
+		}
+		r, err := syscall.Read(fd, buf[n:])
+		if r > 0 {
+			n += r
+			continue
+		}
+		if err == syscall.EINTR {
+			continue
+		}
+		if err != nil {
+			syscall.Close(fd)
+			return dst, false
+		}
+		break
+	}
+	syscall.Close(fd)
+	if tooBig || n <= len(key)+1 || buf[len(key)] != '\n' || buf[n-1] != '\n' {
+		return dst, false
+	}
+	for i := 0; i < len(key); i++ {
+		if buf[i] != key[i] {
+			return dst, false
+		}
+	}
+	data := buf[len(key)+1 : n-1]
+	if len(data) == 0 || bytes.IndexByte(data, '\n') >= 0 {
+		return dst, false
+	}
+	return append(dst, data...), true
+}
+
 // appendKubeSegment appends the tmux-coloured kubernetes context:namespace segment
 // into dst without heap allocations on cache hit when using default ~/.kube/config.
 func appendKubeSegment(dst []byte, ctxFg, nsFg string) []byte {
 	var kpBuf [256]byte
 	kpNT := append(append(kpBuf[:0], kubeCachePath...), 0)
+	var sources []string
+	var key string
 
 	if os.Getenv("KUBECONFIG") == "" {
 		if homeDir == "" {
 			return dst
 		}
+		if ctxFg == "green" && nsFg == "brightcyan" && defaultKubeCacheKey != "" {
+			key = defaultKubeCacheKey
+		} else {
+			key = kubeCacheKey(ctxFg, nsFg, []string{homeDir + "/.kube/config"})
+			if ctxFg == "green" && nsFg == "brightcyan" {
+				defaultKubeCacheKey = key
+			}
+		}
 		var srcBuf [256]byte
 		srcNT := append(append(srcBuf[:0], homeDir...), "/.kube/config\x00"...)
-		var cst syscall.Stat_t
-		if statBuf(kpNT, &cst) == 0 {
-			valid := true
-			var sst syscall.Stat_t
-			if statBuf(srcNT, &sst) == 0 && statMtimeNs(&sst) > statMtimeNs(&cst) {
-				valid = false
-			}
-			if valid {
-				fd, errno := openBuf(kpNT, syscall.O_RDONLY)
-				if errno == 0 {
-					var buf [512]byte
-					n, _ := syscall.Read(fd, buf[:])
-					syscall.Close(fd)
-					data := buf[:n]
-					for len(data) > 0 && data[len(data)-1] == '\n' {
-						data = data[:len(data)-1]
-					}
-					if len(data) > 0 {
-						return append(dst, data...)
-					}
+		var sst syscall.Stat_t
+		if statBuf(srcNT, &sst) == 0 {
+			var cst syscall.Stat_t
+			if statBuf(kpNT, &cst) == 0 && statMtimeNs(&sst) <= statMtimeNs(&cst) {
+				if out, ok := readKubeCache(kpNT, key, dst); ok {
+					return out
 				}
 			}
 		}
-	}
-
-	sources := defaultKubeConfigPaths()
-	if len(sources) == 0 {
-		return dst
-	}
-
-	if kubeCacheValid(kpNT, sources) {
-		fd, errno := openBuf(kpNT, syscall.O_RDONLY)
-		if errno == 0 {
-			var buf [512]byte
-			n, _ := syscall.Read(fd, buf[:])
-			syscall.Close(fd)
-			data := buf[:n]
-			for len(data) > 0 && data[len(data)-1] == '\n' {
-				data = data[:len(data)-1]
-			}
-			if len(data) > 0 {
-				return append(dst, data...)
+		sources = []string{homeDir + "/.kube/config"}
+	} else {
+		sources = defaultKubeConfigPaths()
+		if len(sources) == 0 {
+			return dst
+		}
+		key = kubeCacheKey(ctxFg, nsFg, sources)
+		if kubeCacheValid(kpNT, sources) {
+			if out, ok := readKubeCache(kpNT, key, dst); ok {
+				return out
 			}
 		}
 	}
@@ -847,11 +927,12 @@ func appendKubeSegment(dst []byte, ctxFg, nsFg string) []byte {
 	out := "#[fg=blue]⎈ #[fg=" + ctxFg + "]" + ctx + "#[fg=colour250]:#[fg=" + nsFg + "]" + ns
 
 	tmp := tempCachePath(kubeCachePath)
-	if err := os.WriteFile(tmp, []byte(out+"\n"), 0o644); err == nil {
+	payload := key + "\n" + out + "\n"
+	if err := os.WriteFile(tmp, []byte(payload), 0o644); err == nil {
 		_ = os.Rename(tmp, kubeCachePath)
 	} else if os.IsNotExist(err) {
 		_ = os.MkdirAll(cacheDir, 0o755)
-		if err := os.WriteFile(tmp, []byte(out+"\n"), 0o644); err == nil {
+		if err := os.WriteFile(tmp, []byte(payload), 0o644); err == nil {
 			_ = os.Rename(tmp, kubeCachePath)
 		}
 	}
@@ -878,10 +959,11 @@ func kubeCacheValid(kpNT []byte, sources []string) bool {
 	cacheMtime := statMtimeNs(&cst)
 	for _, src := range sources {
 		var sst syscall.Stat_t
-		if syscall.Stat(src, &sst) == nil {
-			if statMtimeNs(&sst) > cacheMtime {
-				return false
-			}
+		if syscall.Stat(src, &sst) != nil {
+			return false
+		}
+		if statMtimeNs(&sst) > cacheMtime {
+			return false
 		}
 	}
 	return true
@@ -936,12 +1018,21 @@ func appendTempC(dst []byte, tempC int) []byte {
 	return append(dst, 'C')
 }
 
-// appendDiskUsage formats "#[fg=<color>]<used>/<total>GB" without fmt allocations.
-func appendDiskUsage(dst []byte, usedGB, totalGB uint64) []byte {
-	pct := 0
-	if totalGB > 0 {
-		pct = int((usedGB * 100) / totalGB)
+// diskUsagePct returns floor(used*100/total) without overflowing uint64.
+func diskUsagePct(total, free uint64) int {
+	if total == 0 || free >= total {
+		return 0
 	}
+	hi, lo := bits.Mul64(total-free, 100)
+	q, _ := bits.Div64(hi, lo, total)
+	if q > 100 {
+		q = 100
+	}
+	return int(q)
+}
+
+// appendDiskUsage formats "#[fg=<color>]<used>/<total>GB" without fmt allocations.
+func appendDiskUsage(dst []byte, usedGB, totalGB uint64, pct int) []byte {
 	color := "#a6e3a1"
 	if pct >= 90 {
 		color = "#f38ba8"
@@ -972,10 +1063,10 @@ func buildRightStatus(
 	cpuTempC int, hasCPUTemp bool,
 	ramTenths int,
 	gpu gpuMetrics, hasGPU bool,
-	usedGB, totalGB uint64, hasDisk bool,
+	usedGB, totalGB uint64, diskPct int, hasDisk bool,
 	kube string,
 ) []byte {
-	return buildRightStatusBytes(dst, cpuTenths, cpuTempC, hasCPUTemp, ramTenths, gpu, hasGPU, usedGB, totalGB, hasDisk, []byte(kube))
+	return buildRightStatusBytes(dst, cpuTenths, cpuTempC, hasCPUTemp, ramTenths, gpu, hasGPU, usedGB, totalGB, diskPct, hasDisk, []byte(kube))
 }
 
 func buildRightStatusBytes(
@@ -984,7 +1075,7 @@ func buildRightStatusBytes(
 	cpuTempC int, hasCPUTemp bool,
 	ramTenths int,
 	gpu gpuMetrics, hasGPU bool,
-	usedGB, totalGB uint64, hasDisk bool,
+	usedGB, totalGB uint64, diskPct int, hasDisk bool,
 	kube []byte,
 ) []byte {
 	out := dst[:0]
@@ -1028,7 +1119,7 @@ func buildRightStatusBytes(
 	// Disk volume (host only)
 	if hasDisk {
 		out = append(out, " #[fg=#dfc184]VOL:"...)
-		out = appendDiskUsage(out, usedGB, totalGB)
+		out = appendDiskUsage(out, usedGB, totalGB, diskPct)
 	}
 
 	// Separator surface0 (#282c33) → surface1 (#2f343e) + kube segment
