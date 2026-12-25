@@ -102,3 +102,4 @@
 2026-12-25	nix-makefile-zsh-migration	swarm-loop	neutral	deepseek-v4.1-flash	done=4 blocked=0 attempts=3 replans=0
 2026-12-25	nix-migration-phase2	swarm-loop	neutral	deepseek-v4.1-flash	done=5 blocked=0 attempts=3 replans=0
 2026-12-25	dotfiles-zsh-tmux-nix-optimize	swarm-graph	parallel	deepseek-v4.1-flash	done=4 blocked=0 attempts=1 replans=0
+2026-12-25	dotfiles-zsh-tmux-nix-optimize-p2	swarm-graph	parallel	deepseek-v4.1-flash	done=4 blocked=0 attempts=1 replans=0
