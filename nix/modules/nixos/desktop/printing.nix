@@ -7,7 +7,6 @@
       cups-bjnp
       gutenprint
       gutenprintBin
-      hplip
       hplipWithPlugin
     ];
   };

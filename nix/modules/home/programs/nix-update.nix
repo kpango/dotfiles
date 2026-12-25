@@ -102,10 +102,11 @@ let
         [ -z "$rel" ] && continue
         rel=''${rel#./}
         bak="$home/$rel.hm-bak"
-        if [ -e "$bak" ]; then
+        if [ -L "$bak" ]; then
           echo "    removing $bak" >&2
+          # Only symlinks: a real file/dir moved aside is user data, not a stale HM link.
           # Prefer rmz like zsh/04-aliases.zsh; runs as the user, so their PATH applies.
-          if command -v rmz >/dev/null 2>&1; then rmz -f "$bak"; else rm -rf "$bak"; fi
+          if command -v rmz >/dev/null 2>&1; then rmz -f "$bak"; else rm -f "$bak"; fi
         fi
       done <<< "$homeFiles"
     '';

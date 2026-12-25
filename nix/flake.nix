@@ -273,7 +273,7 @@
       formatter = nixpkgs.lib.genAttrs [
         "x86_64-linux"
         "aarch64-darwin"
-      ] (system: nixpkgs.legacyPackages.${system}.nixfmt);
+      ] (system: (mkPkgs system).nixfmt);
 
       # No hand-written packages any more: both that used to live in nix/pkgs/ are in nixpkgs now
       # (see overlays/default.nix for why each local copy was dropped). The one output is disko's

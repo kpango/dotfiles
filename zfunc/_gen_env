@@ -1,7 +1,7 @@
 emulate -L zsh
-print "export CPUCORES=\"$CPUCORES\"
-export GIT_USER=\"$GIT_USER\"
-export DOTFILES_DIR=\"$DOTFILES_DIR\""
+print -r -- "export CPUCORES=${(q)CPUCORES}"
+print -r -- "export GIT_USER=${(q)GIT_USER}"
+print -r -- "export DOTFILES_DIR=${(q)DOTFILES_DIR}"
 
 # Default committer identity: pins the fallback so a tool relying on `git config
 # user.*` (rather than explicitly re-exporting GIT_COMMITTER_* itself, which
@@ -21,8 +21,8 @@ export DOTFILES_DIR=\"$DOTFILES_DIR\""
 local _git_committer_name _git_committer_email
 _git_committer_name="$(command git config --global user.name 2>/dev/null)"
 _git_committer_email="$(command git config --global user.email 2>/dev/null)"
-print "export GIT_COMMITTER_NAME=\"${_git_committer_name:-kpango}\"
-export GIT_COMMITTER_EMAIL=\"${_git_committer_email:-kpango@vdaas.org}\""
+print -r -- "export GIT_COMMITTER_NAME=${(q)_git_committer_name:-kpango}"
+print -r -- "export GIT_COMMITTER_EMAIL=${(q)_git_committer_email:-kpango@vdaas.org}"
 
 (($+commands[tmux])) && print 'export HAS_TMUX=1'
 
@@ -85,5 +85,6 @@ if [[ "$_ZSH_OS" != brew ]]; then
 	done
 	print 'export _ZSH_PATH_LOADED=1'
 	print 'typeset -U path PATH'
-	print "export PATH=\"${_nixpath}${_base}:\${PATH}\""
+	local _path_prefix="${_nixpath}${_base}"
+	print -r -- "export PATH=${(q)_path_prefix}:\${PATH}"
 fi

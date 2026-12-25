@@ -4,31 +4,92 @@
 # Usage: kube [ctx_fg] [ns_fg]  (defaults: green  brightcyan)
 
 _cache="${XDG_CACHE_HOME:-$HOME/.cache}/tmux-kube-out"
+_esc() {
+    local _s="$1"
+    _s=${_s//\%/%25}
+    _s=${_s//$'\n'/%0A}
+    _s=${_s//$'\x1f'/%1F}
+    print -rn -- "$_s"
+}
+_paths=()
+_has_kc=0
+if [[ -n "${KUBECONFIG:-}" ]]; then
+    _paths=(${(s.:.)KUBECONFIG})
+    for _p in "${_paths[@]}"; do
+        [[ -n "$_p" ]] && _has_kc=1 && break
+    done
+fi
+_resolved=()
+for _p in "${_paths[@]}"; do
+    [[ -n "$_p" ]] && _resolved+=("${_p:P}")
+done
+if (( ${#_resolved[@]} == 0 )) && [[ -n "$HOME" ]]; then
+    _cp="$HOME/.kube/config"
+    _resolved+=("${_cp:P}")
+fi
+_joined=""
+for _p in "${_resolved[@]}"; do
+    [[ -n "$_joined" ]] && _joined+=$'\x1f'
+    _joined+="$(_esc "$_p")"
+done
+_key="v3|$(_esc "${1:-green}")|$(_esc "${2:-brightcyan}")|${_joined}"
+
+_cache_read() {
+    local _line1="" _line2="" _line3=""
+    [[ -f "$_cache" ]] || return 1
+    if zmodload -F zsh/stat b:zstat 2>/dev/null; then
+        local _sz
+        _sz=$(zstat +size -- "$_cache" 2>/dev/null) || return 1
+        (( _sz > 0 && _sz <= 4096 )) || return 1
+    fi
+    # Exactly key + newline + non-empty output + newline (matches Go reader).
+    {
+        IFS= read -r _line1 && IFS= read -r _line2 || return 1
+        IFS= read -r _line3 && return 1
+    } < "$_cache" 2>/dev/null
+    [[ -z "$_line3" && "$_line1" == "$_key" && -n "$_line2" ]] || return 1
+    print -r -- "$_line2"
+}
 
 _cache_valid() {
     [[ -f "$_cache" ]] || return 1
-    for _cf in ${(s.:.)${KUBECONFIG:-${HOME}/.kube/config}}; do
-        [[ -f "$_cf" && "$_cf" -nt "$_cache" ]] && return 1
+    for _cf in "${_resolved[@]}"; do
+        [[ -f "$_cf" && ! "$_cf" -nt "$_cache" ]] || return 1
     done
     return 0
 }
 
 if _cache_valid; then
-    print -r -- "$(<$_cache)"
-    exit 0
+    if _cached="$(_cache_read)"; then
+        print -r -- "$_cached"
+        exit 0
+    fi
 fi
 
 (( $+commands[kubectl] )) || exit 0
 
 # timeout guards against hung kubeconfig / proxy interception (2 s is generous for a local read)
-_ctx=$(timeout 2 kubectl config current-context 2>/dev/null) || exit 0
-[[ -z "$_ctx" ]] && exit 0
+if (( $+commands[timeout] )); then
+    _to=(timeout 2)
+elif (( $+commands[gtimeout] )); then
+    _to=(gtimeout 2)
+else
+    _to=()
+fi
 
-_ns=$(timeout 2 kubectl config view --minify --output 'jsonpath={..namespace}' 2>/dev/null)
+if (( _has_kc )); then
+    _ctx=$($_to kubectl config current-context 2>/dev/null) || exit 0
+    [[ -z "$_ctx" ]] && exit 0
+    _ns=$($_to kubectl config view --minify --output 'jsonpath={..namespace}' 2>/dev/null)
+else
+    _ctx=$(KUBECONFIG= $_to kubectl config current-context 2>/dev/null) || exit 0
+    [[ -z "$_ctx" ]] && exit 0
+    _ns=$(KUBECONFIG= $_to kubectl config view --minify --output 'jsonpath={..namespace}' 2>/dev/null)
+fi
 _ns="${_ns:-default}"
 
 _out="#[fg=blue]⎈ #[fg=${1:-green}]${_ctx}#[fg=colour250]:#[fg=${2:-brightcyan}]${_ns}"
 
 mkdir -p "${_cache%/*}" 2>/dev/null
-printf '%s\n' "$_out" > "$_cache" 2>/dev/null || true
+printf '%s\n%s\n' "$_key" "$_out" > "${_cache}.tmp.$$" 2>/dev/null && mv -f "${_cache}.tmp.$$" "$_cache" 2>/dev/null
 print -r -- "$_out"
