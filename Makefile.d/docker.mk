@@ -146,12 +146,12 @@ docker/push:
 
 ## pull the dev image from the registry
 docker/pull:
-	docker pull kpango/dev:$(VERSION)
+	docker pull $(USER)/dev:$(VERSION)
 
 ## analyse image layers with dlayer and write analyze.txt (loads the dev image first; Nix tags it :nightly)
 docker/profile: docker/load/dev
 	$(RM) analyze.txt
-	command -v dlayer >/dev/null 2>&1 && docker save kpango/dev:nightly | dlayer >> analyze.txt
+	command -v dlayer >/dev/null 2>&1 && docker save $(USER)/dev:$(VERSION) | dlayer >> analyze.txt
 
 .PHONY: hermes/container/build hermes/container/password hermes/container/start hermes/container/stop
 

@@ -280,7 +280,7 @@ if [[ -z "$ZSH_EXECUTION_STRING" && -t 0 ]]; then
 		# a scalar one does not glob (GLOB_ASSIGN is off), so it used to hold the literal
 		# pattern, which is never -nt anything, and the check always passed.
 		_b3_newest=("$DOTFILES_DIR/zsh"/*.zsh(N.om[1]))
-		if [[ ! -f "$_b3_comb" || ( -n "$_b3_newest[1]" && "$_b3_newest[1]" -nt "$_b3_comb" ) ]]; then
+		if [[ ! -f "$_b3_comb" || ( -n "$_b3_newest[1]" && "$_b3_newest[1]" -nt "$_b3_comb" ) || "$DOTFILES_DIR/zsh" -nt "$_b3_comb" ]]; then
 			for _b3_f in "$DOTFILES_DIR/zsh"/*.zsh; do
 				[[ -e "$_b3_f" ]] || continue
 				[[ "${_b3_f:t}" = 20-os-*.zsh || "${_b3_f:t}" = 01-tmux.zsh ]] || _b3_deps+=("$_b3_f")
