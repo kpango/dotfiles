@@ -119,7 +119,7 @@ update/versions/actions:
 	@echo "==================================================="
 	@if ! command -v pinact >/dev/null 2>&1; then \
 		echo "pinact not found on PATH; installing via go install..."; \
-		go install github.com/suzuki-shunsuke/pinact/cmd/pinact@latest || { \
+		go install github.com/suzuki-shunsuke/pinact/v5/cmd/pinact@latest || { \
 			echo "ERROR: pinact is required but could not be installed. Please ensure Go is installed and on PATH." >&2; \
 			exit 1; \
 		}; \

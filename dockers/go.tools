@@ -54,7 +54,7 @@ github.com/segmentio/golines@upgrade
 github.com/sqs/goreturns@upgrade
 github.com/suzuki-shunsuke/ghalint/cmd/ghalint@upgrade
 github.com/suzuki-shunsuke/ghatm/cmd/ghatm@upgrade
-github.com/suzuki-shunsuke/pinact/cmd/pinact@upgrade
+github.com/suzuki-shunsuke/pinact/v5/cmd/pinact@upgrade
 github.com/tsenart/vegeta@upgrade
 github.com/vugu/vgrun@upgrade
 github.com/x-motemen/ghq@upgrade
