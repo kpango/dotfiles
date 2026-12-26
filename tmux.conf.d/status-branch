@@ -2,7 +2,7 @@
 # Git branch for tmux status bar.
 # Outputs " branch" (with leading space) or empty string for non-git dirs.
 # Outputs plain text (no style sequences); caller applies color via #[fg=...].
-# Cache: line 1 = key (path:HEAD_mtime), line 2 = output.
+# Cache: line 1 = key (path:HEAD_mtime:HEAD_content), line 2 = output.
 # Usage: status-branch [pane_current_path]
 
 [[ -z "$1" ]] && exit 0
@@ -26,7 +26,9 @@ while [[ -n "$_d" && "$_d" != "/" ]]; do
 done
 
 _mtime=${_git_head:+$(stat -c %Y "$_git_head" 2>/dev/null || stat -f %m "$_git_head" 2>/dev/null)}
-_key="${1}:${_mtime}"
+_head_content=""
+[[ -n "$_git_head" ]] && IFS= read -r _head_content < "$_git_head"
+_key="${1}:${_mtime}:${_head_content}"
 
 if [[ -f "$_cache" ]]; then
     _cached=("${(f)$(<$_cache)}")

@@ -1,12 +1,12 @@
 if (($+commands[brew])); then
 	brewup() {
 		if (($+functions[kpangoup])); then kpangoup; fi
-		cd "$(brew --prefix)/Homebrew"
+		pushd "$(brew --prefix)/Homebrew" >/dev/null || return 1
 		if (($+commands[gfr])); then gfr; fi
 		git config --local pull.ff only
 		git fetch origin
 		git reset --hard origin/master
-		cd -
+		popd >/dev/null
 		brew cleanup
 		brew update
 		brew upgrade

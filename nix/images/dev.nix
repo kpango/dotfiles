@@ -94,6 +94,8 @@ in
     )
   );
   runAs = user.name; # dev.Dockerfile: USER ${WHOAMI}
+  # nim's compiler needs gcc (mk-image's default CC=clang breaks `nim c`).
+  env = defs.nim.env;
   inherit (defs.tools) labels; # image.authors, inherited from FROM tools
   entrypoint = [ "/bin/docker-entrypoint" ]; # built into the docker toolchain (docker.nix)
   maxLayers = 120;

@@ -183,12 +183,12 @@ sysclean() {
 
 	# --- /tmp: regular files+symlinks older than 12h (directories and sockets preserved) ---
 	local -a old_tmp
-	old_tmp=(${(f)"$(sudo find /tmp -mindepth 1 -mmin +720 \( -type f -o -type l \) 2>/dev/null)"})
+	old_tmp=(${(0)"$(sudo find /tmp -mindepth 1 -mmin +720 \( -type f -o -type l \) -print0 2>/dev/null)"})
 	(( ${#old_tmp[@]} > 0 )) && rm_targets+=("${old_tmp[@]}")
 
 	# --- /var/tmp: same rule ---
 	local -a old_vartmp
-	old_vartmp=(${(f)"$(sudo find /var/tmp -mindepth 1 -mmin +720 \( -type f -o -type l \) 2>/dev/null)"})
+	old_vartmp=(${(0)"$(sudo find /var/tmp -mindepth 1 -mmin +720 \( -type f -o -type l \) -print0 2>/dev/null)"})
 	(( ${#old_vartmp[@]} > 0 )) && rm_targets+=("${old_vartmp[@]}")
 
 	# --- fwupd metadata cache ---
@@ -283,7 +283,7 @@ sysclean() {
 	# --- Execute Deletions ---
 	if (( ${#rm_targets[@]} > 0 )); then
 		_sysclean_step "parallel file deletion (${#rm_targets[@]} items)" \
-			sh -c 'cpu=$1; shift; printf "%s\0" "$@" | sudo xargs -0 -P "$cpu" rm -rf' \
+			sh -c 'cpu=$1; shift; printf "%s\0" "$@" | sudo xargs -0 -P "$cpu" rm -rf --' \
 			_ "${CPUCORES:-4}" "${rm_targets[@]}"
 	fi
 

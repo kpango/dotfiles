@@ -12,7 +12,7 @@
 //
 // Per-directory cache: ~/.cache/tmux-pane-info.<fnv32hex>
 //
-//	line 1: key = "dir:HEAD_mtime_ns"
+//	line 1: key = "dir:HEAD_mtime_ns:HEAD_fnv64hex"
 //	line 2: abbreviated path
 //	line 3: branch (" main" / " abc1234" / "")
 //
@@ -167,13 +167,15 @@ func paneOut(dir string, wantBranch bool) {
 
 	var cpBuf [128]byte
 	cpNT := appendCachePathNT(cpBuf[:0], dir)
-	headMtime := findGitHeadMtime(dir)
+	headMtime, headHash := findGitHeadMtime(dir)
 
 	var keyBuf [512]byte
 	key := keyBuf[:0]
 	key = append(key, dir...)
 	key = append(key, ':')
 	key = strconv.AppendInt(key, headMtime, 10)
+	key = append(key, ':')
+	key = strconv.AppendUint(key, headHash, 16)
 
 	if readCacheToStdout(cpNT, key, wantBranch) {
 		return
@@ -220,13 +222,15 @@ func paneSegment(dir string) {
 
 	var cpBuf [128]byte
 	cpNT := appendCachePathNT(cpBuf[:0], dir)
-	headMtime := findGitHeadMtime(dir)
+	headMtime, headHash := findGitHeadMtime(dir)
 
 	var keyBuf [512]byte
 	key := keyBuf[:0]
 	key = append(key, dir...)
 	key = append(key, ':')
 	key = strconv.AppendInt(key, headMtime, 10)
+	key = append(key, ':')
+	key = strconv.AppendUint(key, headHash, 16)
 
 	if paneSegmentFromCache(cpNT, key) {
 		return
@@ -243,8 +247,9 @@ func paneSegment(dir string) {
 }
 
 // findGitHeadMtime walks up from dir using raw syscalls to locate the .git/HEAD
-// file and returns its mtime nanoseconds without allocating any heap string.
-func findGitHeadMtime(dir string) int64 {
+// file and returns its mtime nanoseconds plus an FNV-64 hash of its contents,
+// without allocating any heap string on the normal .git directory path.
+func findGitHeadMtime(dir string) (int64, uint64) {
 	var buf [4112]byte
 	var st syscall.Stat_t
 	d := dir
@@ -270,15 +275,18 @@ func findGitHeadMtime(dir string) int64 {
 				buf[dn+10] = 0
 				var hst syscall.Stat_t
 				if errno2 := statBuf(buf[:dn+11], &hst); errno2 == 0 {
-					return statMtimeNs(&hst)
+					return statMtimeNs(&hst), hashHeadNT(buf[:dn+11])
 				}
 			} else {
 				// gitfile: "gitdir: <path>" — submodule or git worktree
 				fd, errno2 := openBuf(buf[:dn+6], syscall.O_RDONLY)
 				if errno2 == 0 {
 					var raw [512]byte
-					n, _ := syscall.Read(fd, raw[:])
+					n, readErr := syscall.Read(fd, raw[:])
 					syscall.Close(fd)
+					if readErr != nil {
+						n = 0
+					}
 					line := bytes.TrimSpace(raw[:n])
 					line = bytes.TrimPrefix(line, gitdirPrefix)
 					gd := string(line)
@@ -288,11 +296,11 @@ func findGitHeadMtime(dir string) int64 {
 					hp := gd + "/HEAD"
 					var hst syscall.Stat_t
 					if syscall.Stat(hp, &hst) == nil {
-						return statMtimeNs(&hst)
+						return statMtimeNs(&hst), hashHeadPath(hp)
 					}
 				}
 			}
-			return 0
+			return 0, 0
 		}
 		parent := parentDir(d)
 		if parent == d {
@@ -300,12 +308,47 @@ func findGitHeadMtime(dir string) int64 {
 		}
 		d = parent
 	}
-	return 0
+	return 0, 0
+}
+
+// hashHeadNT hashes the NUL-terminated HEAD path without allocating.
+func hashHeadNT(pathNT []byte) uint64 {
+	fd, errno := openBuf(pathNT, syscall.O_RDONLY)
+	if errno != 0 {
+		return 0
+	}
+	var buf [256]byte
+	n, ok := readFDStack(fd, buf[:])
+	syscall.Close(fd)
+	if !ok {
+		return 0
+	}
+	return fnv64a(buf[:n])
+}
+
+// hashHeadPath hashes HEAD for the gitfile branch where the path is a Go string.
+func hashHeadPath(path string) uint64 {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	h := fnv64a(data)
+	clear(data)
+	return h
+}
+
+func fnv64a(data []byte) uint64 {
+	var h uint64 = 14695981039346656037
+	for _, b := range data {
+		h ^= uint64(b)
+		h *= 1099511628211
+	}
+	return h
 }
 
 // findGitHeadPath walks up from dir using raw syscalls to locate the .git/HEAD
-// file. Returns its path and mtime nanoseconds. Used on every call for the
-// cache key — raw syscalls keep this allocation-free on cache hit.
+// file. Returns its path and mtime nanoseconds. Used on cache-miss paths where
+// the HEAD content must be read to compute the branch name.
 func findGitHeadPath(dir string) (headPath string, mtimeNs int64) {
 	// PATH_MAX(4096) + "/.git/HEAD\0"(11) = 4107; round to 4112.
 	var buf [4112]byte
@@ -342,8 +385,11 @@ func findGitHeadPath(dir string) (headPath string, mtimeNs int64) {
 				fd, errno2 := openBuf(buf[:dn+6], syscall.O_RDONLY)
 				if errno2 == 0 {
 					var raw [512]byte
-					n, _ := syscall.Read(fd, raw[:])
+					n, readErr := syscall.Read(fd, raw[:])
 					syscall.Close(fd)
+					if readErr != nil {
+						n = 0
+					}
 					line := bytes.TrimSpace(raw[:n])
 					line = bytes.TrimPrefix(line, gitdirPrefix)
 					gd := string(line)
@@ -492,6 +538,37 @@ func abbreviatePath(dst []byte, dir string) []byte {
 
 // ── cache helpers ─────────────────────────────────────────────────────────────
 
+// readFDStack reads fd completely into buf without allocating. It returns
+// ok=false on read error/EINTR-only stalls or when the file exceeds buf.
+func readFDStack(fd int, buf []byte) (int, bool) {
+	n := 0
+	for {
+		if n == len(buf) {
+			var one [1]byte
+			r, err := syscall.Read(fd, one[:])
+			if err == syscall.EINTR {
+				continue
+			}
+			if r == 0 && err == nil {
+				return n, true
+			}
+			return 0, false
+		}
+		r, err := syscall.Read(fd, buf[n:])
+		if r > 0 {
+			n += r
+			continue
+		}
+		if err == syscall.EINTR {
+			continue
+		}
+		if err != nil {
+			return 0, false
+		}
+		return n, true
+	}
+}
+
 // readCacheToStdout reads the per-dir cache file into a stack buffer, checks
 // the key, and writes the requested field directly to stdout.
 // Returns true on cache hit. Uses openBuf for zero-alloc file open.
@@ -501,10 +578,16 @@ func readCacheToStdout(cpNT []byte, key []byte, wantBranch bool) bool {
 		return false
 	}
 	var buf [1024]byte
-	n, _ := syscall.Read(fd, buf[:])
+	n, ok := readFDStack(fd, buf[:])
 	syscall.Close(fd)
+	if !ok || n == 0 {
+		return false
+	}
 
 	data := buf[:n]
+	if data[n-1] != '\n' {
+		return false
+	}
 
 	nl1 := bytes.IndexByte(data, '\n')
 	if nl1 < 0 {
@@ -517,13 +600,13 @@ func readCacheToStdout(cpNT []byte, key []byte, wantBranch bool) bool {
 	rest := data[nl1+1:]
 
 	nl2 := bytes.IndexByte(rest, '\n')
-	if nl2 < 0 {
+	if nl2 < 0 || nl2+1 > len(rest)-1 {
 		return false
 	}
 	spSlice := rest[:nl2]
-	brSlice := rest[nl2+1:]
-	if i := bytes.IndexByte(brSlice, '\n'); i >= 0 {
-		brSlice = brSlice[:i]
+	brSlice := rest[nl2+1 : len(rest)-1]
+	if bytes.IndexByte(brSlice, '\n') >= 0 {
+		return false
 	}
 
 	if wantBranch {
@@ -542,23 +625,29 @@ func paneSegmentFromCache(cpNT []byte, key []byte) bool {
 		return false
 	}
 	var buf [1024]byte
-	n, _ := syscall.Read(fd, buf[:])
+	n, ok := readFDStack(fd, buf[:])
 	syscall.Close(fd)
+	if !ok || n == 0 {
+		return false
+	}
 
 	data := buf[:n]
+	if data[n-1] != '\n' {
+		return false
+	}
 	nl1 := bytes.IndexByte(data, '\n')
 	if nl1 < 0 || !bytes.Equal(data[:nl1], key) {
 		return false
 	}
 	rest := data[nl1+1:]
 	nl2 := bytes.IndexByte(rest, '\n')
-	if nl2 < 0 {
+	if nl2 < 0 || nl2+1 > len(rest)-1 {
 		return false
 	}
 	sp := rest[:nl2]
-	br := rest[nl2+1:]
-	if i := bytes.IndexByte(br, '\n'); i >= 0 {
-		br = br[:i]
+	br := rest[nl2+1 : len(rest)-1]
+	if bytes.IndexByte(br, '\n') >= 0 {
+		return false
 	}
 	writeSegment(sp, br)
 	return true
@@ -654,8 +743,11 @@ func cleanYAMLValue(b []byte) string {
 			return string(b[1 : 1+end])
 		}
 	}
-	if idx := bytes.IndexByte(b, '#'); idx >= 0 {
-		b = bytes.TrimSpace(b[:idx])
+	for i := 0; i < len(b); i++ {
+		if b[i] == '#' && (i == 0 || b[i-1] == ' ' || b[i-1] == '\t') {
+			b = bytes.TrimSpace(b[:i])
+			break
+		}
 	}
 	return string(b)
 }

@@ -438,7 +438,7 @@ devrun() {
 			"/mnt:/mnt"
 			"/usr/lib/modules:/lib/modules:ro"
 		)
-		local -a vol_args=()
+		local -a vol_args=() resolve_mount_args=()
 		local _spec _host
 		for _spec in "${mount_specs[@]}"; do
 			_host="${_spec%%:*}"
@@ -446,6 +446,9 @@ devrun() {
 				vol_args+=(-v "$_spec")
 			fi
 		done
+		if [[ -e "$resolve_dnsmasq_config" ]]; then
+			resolve_mount_args=(--mount "type=bind,source=$resolve_dnsmasq_config,destination=$resolve_config")
+		fi
 
 		local -a run_cmd=(
 			docker run
@@ -458,7 +461,7 @@ devrun() {
 			--workdir $container_home
 			--network=host
 			--pull=never
-			--mount type=bind,source=$resolve_dnsmasq_config,destination=$resolve_config
+			"${resolve_mount_args[@]}"
 			--add-host=host.docker.internal:host-gateway
 			--memory=200G
 			-e XDG_RUNTIME_DIR=/run/user/$UID
@@ -608,13 +611,10 @@ devkill() {
 		fi
 		;;
 	*)
-		docker update --restart=no $container_name 2>/dev/null || true
-		local -a containers=($(docker ps -aq))
-		if [[ ${#containers[@]} -gt 0 ]]; then
-			docker container stop "${containers[@]}" 2>/dev/null || true
-			docker container rm -f "${containers[@]}" 2>/dev/null || true
-		fi
-		docker container prune -f
+		# Scope to the dev container; dockerrm is the explicit full wipe.
+		docker update --restart=no "$container_name" 2>/dev/null || true
+		docker container stop "$container_name" 2>/dev/null || true
+		docker container rm -f "$container_name" 2>/dev/null || true
 		if [[ "$OSTYPE" == "linux"* ]]; then
 			sudo systemctl restart docker || true
 		fi
