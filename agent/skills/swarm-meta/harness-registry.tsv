@@ -48,7 +48,6 @@
 2026-09-07	pi-bridge-env	swarm-graph	parallel	pi-session	done=1 blocked=0 attempts=0 replans=0
 2026-09-07	pi-handoff-format	swarm-graph	parallel	pi-session	done=2 blocked=0 attempts=2 replans=0
 2026-09-12	agent-memory-solution-reevaluation-20260912	swarm-graph	parallel	claude-sonnet-5	done=6 blocked=0 attempts=1 replans=0
-2026-09-14	game-acecombat7-proton	swarm-loop	neutral	gemini-3.8-flash	done=5 blocked=0 attempts=5 replans=0
 2026-09-19	codegraph-tooling-consolidation	swarm-loop	parallel	claude-sonnet-5	done=1(design+execute+review, 54 files) blocked=0 attempts=1 replans=0 gate=approved(human,local-merge) verify=ALL-CHECKS-PASSED note=trail-hook-trim+graphify-full-retirement-3-tiers
 2026-09-19	jev-swarm-integration	swarm-loop	parallel	claude-sonnet-5	done=1(design-only, 2 files) blocked=0 attempts=1 replans=0 gate=approved(human,local-merge) verify=ALL-CHECKS-PASSED note=ADR-0003-implementation-deferred-no-api-key
 2026-09-19	executor-sh-effectiveness	swarm-loop	neutral	claude-sonnet-5	quick=1 note=IPv4-IPv6-bind-mismatch-fixed-127.0.0.1-to-localhost gate=approved(human,local-merge)
@@ -103,3 +102,5 @@
 2026-12-25	nix-migration-phase2	swarm-loop	neutral	deepseek-v4.1-flash	done=5 blocked=0 attempts=3 replans=0
 2026-12-25	dotfiles-zsh-tmux-nix-optimize	swarm-graph	parallel	deepseek-v4.1-flash	done=4 blocked=0 attempts=1 replans=0
 2026-12-25	dotfiles-zsh-tmux-nix-optimize-p2	swarm-graph	parallel	deepseek-v4.1-flash	done=4 blocked=0 attempts=1 replans=0
+2026-12-26	update-actions-pinact-module-path	swarm-loop	neutral	deepseek-v4.1-flash-fast	done=1 blocked=0 attempts=1 replans=0
+2026-12-26	dotfiles-zsh-tmux-nix-optimize-p5	swarm-graph	parallel	deepseek-v4.1-flash	done=3 blocked=0 attempts=1 replans=0
