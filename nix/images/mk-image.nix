@@ -101,6 +101,7 @@ name:
   extraCommands ? "",
   fakeRootCommands ? "",
   maxLayers ? 100,
+  dockerTools ? pkgs.dockerTools,
   # extra OCI labels on top of the common set below
   labels ? { },
   # nix and dev: use Nix inside the container (nix-conf.nix)
@@ -132,7 +133,7 @@ let
   # references), which registers and roots them.
   gcRoots = pkgs.writeTextDir "share/image-gc-roots" (extraCommands + fakeRootCommands);
 in
-pkgs.dockerTools.streamLayeredImage {
+dockerTools.streamLayeredImage {
   name = "${user.name}/${name}";
   tag = version;
   inherit created;

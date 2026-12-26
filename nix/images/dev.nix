@@ -64,6 +64,16 @@ let
         done
       '';
 
+  buildPkgs = pkgs.buildPackages;
+  splitLayers =
+    buildPkgs.runCommand "split-layers.py" { nativeBuildInputs = [ buildPkgs.python3 ]; }
+      ''
+        cp ${./size/split_layers.py} split_layers.py
+        cp ${./size/test_split_layers.py} test_split_layers.py
+        python3 -B -m unittest -v test_split_layers
+        cp split_layers.py "$out"
+      '';
+
   homeRel = lib.removePrefix "/" user.home;
   # vald is a separate container; its libraries come in through tools
   from = map (n: defs.${n}) [
@@ -96,7 +106,29 @@ in
   runAs = user.name; # dev.Dockerfile: USER ${WHOAMI}
   inherit (defs.tools) labels; # image.authors, inherited from FROM tools
   entrypoint = [ "/bin/docker-entrypoint" ]; # built into the docker toolchain (docker.nix)
+  # Keep dockerTools' original selection budget: 119 store layers plus customisation.
+  # The splitter below can spend up to five more slots without changing that selection.
   maxLayers = 120;
+  # Remove this dev-only dockerTools override to disable size-based splitting.
+  dockerTools = pkgs.dockerTools.override {
+    buildPackages = buildPkgs // {
+      dockerAutoLayer =
+        args:
+        # Moby v28.5.2 classic layer store (layer/layer_store.go) caps depth at
+        # 125. With no base image, allow 124 store layers plus one customisation layer.
+        assert args.fromImage == null;
+        (buildPkgs.dockerAutoLayer args).overrideAttrs (old: {
+          buildCommand =
+            old.buildCommand
+            + "\n"
+            + ''
+              # NAR sizes are a proxy for unpacked bytes; singletons can't be split.
+              python3 -P ${splitLayers} "$NIX_ATTRS_JSON_FILE" "$out" 124 ${toString (512 * 1024 * 1024)} > split-layers.json
+              mv split-layers.json "$out"
+            '';
+        });
+    };
+  };
   nixConf = true; # Nix is usable in dev like in the nix image (nix-conf.nix); the Dockerfile dev image had no nix.conf
 
   extraCommands = ''
