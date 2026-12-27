@@ -3,7 +3,7 @@
 FROM nousresearch/hermes-agent@sha256:3bc37fd8546e90fc41fe0d29511b4052840c281617cbcec6093bfe03d86a4ad9 AS official
 FROM kpango/dev@sha256:da42821b7b180834e4fad6b8cbf2deddd09c8e31a8588b42a7e59a17f87f3eaf
 
-USER root
+USER 0:0
 COPY --from=official --link /opt/hermes /opt/hermes
 COPY --from=official --link /usr/local/lib/libsqlite3.so.3.53.4 /opt/hermes/lib/libsqlite3.so.3.53.4
 # Keep the official runtime self-contained without replacing the base image's Python.
