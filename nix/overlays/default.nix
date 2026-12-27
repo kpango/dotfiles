@@ -54,6 +54,30 @@
       golangci-lint = prev.golangci-lint.override {
         buildGo127Module = prev.buildGoModule.override { inherit (final) go; };
       };
+      # sqlx-postgres 0.7.4 relied on never-type fallback to () for discarded
+      # recv_expect results. Make that type explicit; remove once nixpkgs fixes it.
+      lsp-ai =
+        if
+          prev.lsp-ai.version == "0.7.1"
+          && (prev.lsp-ai.cargoHash or null) == "sha256-KR6BmYj3q9w0yGHFq9+l1x989XjiG3mkaZiyDGCYWPA="
+        then
+          prev.lsp-ai.overrideAttrs (old: {
+            # cargoSetupPostUnpackHook makes this copy writable; the pinned
+            # vendor format has no per-file checksums and keeps the lock checksum.
+            postPatch =
+              (old.postPatch or "")
+              + "\n"
+              + ''
+                sqlxPostgres="$cargoDepsCopy/source-registry-0/sqlx-postgres-0.7.4"
+                substituteInPlace "$sqlxPostgres/src/connection/executor.rs" \
+                  --replace-fail '.recv_expect(MessageFormat::ParseComplete)' '.recv_expect::<()>(MessageFormat::ParseComplete)'
+                substituteInPlace "$sqlxPostgres/src/copy.rs" \
+                  --replace-fail '.recv_expect(MessageFormat::ReadyForQuery)' '.recv_expect::<()>(MessageFormat::ReadyForQuery)' \
+                  --replace-fail '.recv_expect(MessageFormat::CommandComplete).await?' '.recv_expect::<()>(MessageFormat::CommandComplete).await?'
+              '';
+          })
+        else
+          prev.lsp-ai;
       # @trailhq/trail-code is npm-only (no nixpkgs package). The container images cannot
       # run home.activation.installTrail, so dev's ~/.local/bin/trail guard would find no
       # real binary; npm install at build time fixes that, with the recursive hash pinning

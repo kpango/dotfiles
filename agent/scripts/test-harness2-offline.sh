@@ -117,6 +117,13 @@ std_run() { # traces cands [extra...]
     run_h2 --traces "$tr" --candidates "$cs" --repo-root "$REPO" --experience "$EXP" --out-dir "$PROP" \
         --security-cmd "bash $GATE_SH" --json "$@"
 }
+apply_patch_file() { # DIR DIFF: GNU patch when installed, otherwise git apply
+    if command -v patch >/dev/null 2>&1; then
+        patch -p1 -s -d "$1" <"$2"
+    else
+        (cd "$1" && command git apply --unsafe-paths --whitespace=nowarn -p1 <"$2")
+    fi
+}
 jq_out() { jq -r "$1" "$TMP/out.txt" 2>/dev/null; }
 cstat() { jq_out ".candidates[]|select(.id==\"$1\")|.status"; }
 creason() { jq_out ".candidates[]|select(.id==\"$1\")|.reasons|join(\",\")"; }
@@ -732,11 +739,11 @@ std_run "$TMP/tr3.jsonl" "$TMP/c10.json"
 check "ff.py (FF を含む既存ファイル) への候補は採用" "accepted" "$(cstat ff1)"
 mkdir -p "$TMP/applied"
 rm -rf "$TMP/applied/agent"; cp -r "$REPO/agent" "$TMP/applied/agent"
-if patch -p1 -s -d "$TMP/applied" <"$PROP/harness2-ff1.diff" >/dev/null 2>&1 && cmp -s "$TMP/applied/agent/scripts/ff.py" "$TMP/t_tab"; then
+if apply_patch_file "$TMP/applied" "$PROP/harness2-ff1.diff" >/dev/null 2>&1 && cmp -s "$TMP/applied/agent/scripts/ff.py" "$TMP/t_tab"; then
     ok "FF を含む既存ファイルの diff が patch で正確に適用される"
 else bad "FF を含む既存ファイルの diff が適用できない/結果が不一致"; fi
 rm -rf "$TMP/applied/agent"; cp -r "$REPO/agent" "$TMP/applied/agent"
-if patch -p1 -s -d "$TMP/applied" <"$PROP/harness2-ff2.diff" >/dev/null 2>&1 && cmp -s "$TMP/applied/agent/scripts/x.py" "$TMP/t_nonl"; then
+if apply_patch_file "$TMP/applied" "$PROP/harness2-ff2.diff" >/dev/null 2>&1 && cmp -s "$TMP/applied/agent/scripts/x.py" "$TMP/t_nonl"; then
     ok "末尾改行なしの new_text の diff が patch で正確に適用される"
 else bad "末尾改行なしの new_text の diff が適用できない/結果が不一致"; fi
 check "diff は 0600" "600" "$(stat -c %a "$PROP/harness2-ff1.diff")"
