@@ -37,7 +37,7 @@ elif (($+commands[nvim])); then
 	neovim() {
 		local neovim="$commands[nvim]"
 		if (($+commands[pass])); then
-			if pass show neovim; then
+			if pass show neovim >/dev/null 2>&1; then
 				"$neovim" "$@"
 			else
 				echo "failed to open $@ due to the open ai api key load failure"

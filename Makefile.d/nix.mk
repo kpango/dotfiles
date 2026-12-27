@@ -1,5 +1,5 @@
 # Paths the flake reads (dotfiles-root path:..); untracked files there are invisible to flakes.
-NIX_FLAKE_PATHS := nix desktop dockers systemd zfunc tmux.conf.d ghostty.conf ghostty helix atuin gitui herdr sheldon.toml chrome-flags.conf editorconfig gitattributes .gitignore lumen.json
+NIX_FLAKE_PATHS := .
 
 .PHONY: nix/setup nix/install/nixos nix/secrets/sops/key nix/secrets/passwd nix/secrets/wifi \
 	nix/test nix/test/eval nix/test/eval/darwin nix/test/check \
@@ -453,10 +453,10 @@ nix/test/build:
 	@echo "==================================================="
 	@echo " nix/test/build — $(NIX_HOST_NAME)"
 	@echo "==================================================="
-	@$(NIX_RUN) build \
+	@_out=$$($(NIX_RUN) build --no-link --print-out-paths \
 		".#nixosConfigurations.$(NIX_HOST_NAME).config.system.build.toplevel" \
-		-j auto $(NIX_FLAGS)
-	@echo "  build complete: ./result"
+		-j auto $(NIX_FLAGS)) || exit 1; \
+	echo "  build complete: $$_out"
 
 ## Build nix-darwin system closure (macOS only).
 nix/test/build/darwin:
@@ -465,10 +465,10 @@ nix/test/build/darwin:
 	@echo "==================================================="
 	@. /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh 2>/dev/null || true; \
 	cd "$(ROOTDIR)/nix" && \
-	nix build --impure \
+	out=$$(nix build --impure --no-link --print-out-paths \
 		".#darwinConfigurations.$(NIX_DARWIN_HOST).system" \
-		$(NIX_FLAGS) && \
-	echo "  Darwin build complete: ./result"
+		$(NIX_FLAGS)) && \
+	echo "  Darwin build complete: $$out"
 
 ## Evaluate a NixOS config inside the NixOS Docker container (no native nix required).
 ## Mirrors the nix-run.sh Docker fallback path used on non-NixOS hosts.

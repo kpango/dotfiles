@@ -317,8 +317,6 @@ export DOTFILES_MAP
 
 # ── macOS ──────────────────────────────────────────────────────────────────────
 
-MACOS_LAUNCH_AGENTS = localhost.homebrew-autoupdate.plist ulimit.plist
-
 # The single darwinConfigurations entry (nix/flake.nix) applied by mac/install's
 # nix/setup step. Same for every Mac; the account comes from the invoking user.
 MAC_NIX_HOST_NAME := mac
@@ -350,8 +348,8 @@ define MAC_PREP
 	# target + existing .hm-bak ("would be clobbered"); nix/setup recreates them.
 	$(RM) $(addprefix $(HOME)/,$(NIX_PLAIN_MIRRORS))
 	$(RM) $(HOME)/.zcache/tmux-pane-info
-	$(CP) $(ROOTDIR)/tmux.conf $(HOME)/.tmux.conf
-	sed -i.bak '/^#.*set-environment -g PATH/s/^#//' $(HOME)/.tmux.conf
+	# tmux.conf is owned by home-manager's programs.tmux (nix/modules/home/programs/tmux.nix);
+	# a plain copy here made the next HM activation see a regular .tmux.conf -> .hm-bak.
 	# gpg-agent.conf is NOT copied here: nix-darwin's home-manager activation
 	# (nix/setup below) owns it (darwin.nix, Nix-built pinentry wrapper path).
 	# A plain-file copy here made home-manager back it up to
@@ -375,7 +373,7 @@ run:
 ## build and install tmux-pane-info to ~/.zcache/ (host OS)
 ## Invoked as: tmux-pane-info path|branch|kube [args]  (called from tmux status.conf)
 ## Detects Go across system installs (/usr/lib/go), macOS Homebrew (/opt/homebrew), and PATH.
-## Falls back to zsh + zcompile when Go is unavailable.
+## Skipped on a fresh macOS host (nix/setup later provides Go); fails elsewhere when Go is unavailable.
 tmux/go/install:
 	@if [ -n "$(NIX_MANAGED)" ] || { [ -L "$(HOME)/.zcache/tmux-pane-info" ] && readlink "$(HOME)/.zcache/tmux-pane-info" | grep -q '^/nix/store/'; }; then \
 		echo "tmux-pane-info: skipped (Nix manages ~/.zcache/tmux-pane-info)"; \
@@ -386,13 +384,11 @@ tmux/go/install:
 		    cd $(ROOTDIR)/tmux.conf.d/tmux-pane-info \
 		    && GOROOT="$$_root" GOBIN=$(HOME)/.zcache "$$_go" install -trimpath -ldflags="-s -w" -buildvcs=false . \
 		    && echo "tmux-pane-info: installed $(HOME)/.zcache/tmux-pane-info"; \
+		elif [ "$(UNAME_S)" = Darwin ]; then \
+		    echo "tmux-pane-info: Go not found — skipped (mac/install builds it after nix/setup provides Go)"; \
 		else \
-		    echo "tmux-pane-info: Go not found — installing zsh fallback scripts"; \
-		    $(CP) $(ROOTDIR)/tmux.conf.d/kube          $(HOME)/.zcache/tmux-kube; \
-		    $(CP) $(ROOTDIR)/tmux.conf.d/status-left   $(HOME)/.zcache/tmux-status-left; \
-		    $(CP) $(ROOTDIR)/tmux.conf.d/status-branch $(HOME)/.zcache/tmux-status-branch; \
-		    $(CP) $(ROOTDIR)/tmux.conf.d/short-path    $(HOME)/.zcache/tmux-short-path; \
-		    zsh -c 'zcompile $(HOME)/.zcache/tmux-kube; zcompile $(HOME)/.zcache/tmux-status-left; zcompile $(HOME)/.zcache/tmux-status-branch; zcompile $(HOME)/.zcache/tmux-short-path' || true; \
+		    echo "tmux-pane-info: Go not found — cannot build (install Go or use Nix)" >&2; \
+		    exit 1; \
 		fi; \
 	fi
 
@@ -1192,7 +1188,7 @@ pinentry/update:
 	if [ -n "$$_go" ]; then \
 	    tmp_dir="$$(umask 077 && mktemp -d)" || exit 1; \
 	    trap '$(RM) "$$tmp_dir"' EXIT INT TERM; \
-	    GOROOT="$$_root" GOEXPERIMENT=runtimesecret "$$_go" build -trimpath -ldflags="-s -w" -buildvcs=false -o "$$tmp_dir/pinentry-tmux" github.com/kpango/dotfiles/tmux.conf.d/pinentry-tmux@latest \
+	    (cd "$$tmp_dir" && GOROOT="$$_root" GOEXPERIMENT=runtimesecret GOBIN="$$tmp_dir" "$$_go" install -trimpath -ldflags="-s -w" -buildvcs=false github.com/kpango/dotfiles/tmux.conf.d/pinentry-tmux@latest) \
 	    && sudo install -d -m 755 /usr/local/bin \
 	    && sudo install -m 755 "$$tmp_dir/pinentry-tmux" /usr/local/bin/pinentry-tmux \
 	    && echo "pinentry-tmux: updated to latest at /usr/local/bin/pinentry-tmux"; \
@@ -1237,13 +1233,6 @@ mac/install: dotfiles/install claude/install pi/install agy/install hermes/insta
 	# nix/modules/darwin/containerization.nix) replaces colima/Docker entirely on macOS
 	# and doesn't read Docker's config.json/daemon.json. MAC_PREP above still removes any
 	# leftover files from a pre-migration install.
-	for agent in $(MACOS_LAUNCH_AGENTS); do \
-		$(RM) "$(HOME)/Library/LaunchAgents/$$agent"; \
-		$(CP) "$(ROOTDIR)/macos/$$agent" "$(HOME)/Library/LaunchAgents/$$agent"; \
-		chmod 600 "$(HOME)/Library/LaunchAgents/$$agent"; \
-		plutil -lint "$(HOME)/Library/LaunchAgents/$$agent"; \
-		launchctl load -w "$(HOME)/Library/LaunchAgents/$$agent" || echo "warning: launchctl load $$agent failed (continuing)"; \
-	done
 	@# Nix is best-effort: file placement must finish whether or not nix/setup succeeds.
 	@# On failure MAC_PREP's removals (.zshrc/.zshenv/.zprofile, gpg-agent.conf), which
 	@# only make sense when home-manager takes over, are undone by re-running

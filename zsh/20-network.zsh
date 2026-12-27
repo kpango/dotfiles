@@ -32,8 +32,32 @@ if (($+commands[nmcli])); then
 		if [ $# -eq 2 ]; then
 			local SSID=$1
 			local PSK=$2
+			local SECURITY KEY_MGMT
 
-			SECURITY=$(nmcli -f SSID,SECURITY dev wifi | rg "$SSID" | awk '{print $2}')
+			# nmcli -t escapes ':' and '\\' in SSIDs; split the first unescaped colon
+			# and unescape before comparing so colons in SSIDs still match exactly.
+			SECURITY=$(nmcli -t -f SSID,SECURITY dev wifi | SSID="$SSID" awk '
+function unesc(s,   out, i, c) {
+	for (i = 1; i <= length(s); i++) {
+		c = substr(s, i, 1)
+		if (c == "\\") { i++; c = substr(s, i, 1) }
+		out = out c
+	}
+	return out
+}
+{
+	i = 1
+	while (i <= length($0)) {
+		c = substr($0, i, 1)
+		if (c == "\\") { i += 2; continue }
+		if (c == ":") break
+		i++
+	}
+	if (i <= length($0) && unesc(substr($0, 1, i - 1)) == ENVIRON["SSID"]) {
+		print substr($0, i + 1)
+		exit
+	}
+}')
 			KEY_MGMT="wpa-psk"
 			if [[ "$SECURITY" == *"WPA3"* ]]; then
 				KEY_MGMT="sae"
@@ -144,7 +168,7 @@ fi
 if (($+commands[axel])); then
 	alias wget='axel -a -n 10'
 else
-	alias wget='wget --no-cookies --no-check-certificate --no-dns-cache -4'
+	alias wget='wget --no-cookies --no-dns-cache -4'
 fi
 
 if (($+commands[trans])); then

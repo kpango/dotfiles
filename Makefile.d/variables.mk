@@ -77,5 +77,7 @@ MAKELISTS := \
     $(ROOTDIR)/Makefile.d/devbox.mk \
     $(ROOTDIR)/Makefile.d/game.mk \
     $(ROOTDIR)/Makefile.d/bench.mk \
+    $(ROOTDIR)/Makefile.d/test.mk \
+    $(ROOTDIR)/Makefile.d/unifi.mk \
     $(ROOTDIR)/Makefile.d/help.mk \
     $(ROOTDIR)/Makefile.d/variables.mk

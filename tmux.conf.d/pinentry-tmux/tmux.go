@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"os"
 	"os/exec"
 	"runtime/secret"
@@ -32,9 +33,26 @@ func zeroAndRemove(path string) {
 	if path == "" {
 		return
 	}
-	if f, err := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
-		f.Close()
-	}
+	secret.Do(func() {
+		f, err := os.OpenFile(path, os.O_WRONLY, 0)
+		if err != nil {
+			return
+		}
+		defer f.Close()
+		var zeros [512]byte
+		if fi, err := f.Stat(); err == nil {
+			for size := fi.Size(); size > 0; {
+				n := int64(len(zeros))
+				if size < n {
+					n = size
+				}
+				if _, err := f.Write(zeros[:n]); err != nil {
+					return
+				}
+				size -= n
+			}
+		}
+	})
 	os.Remove(path)
 }
 
@@ -127,9 +145,9 @@ func (p *tmuxPrompter) GetPin(ctx context.Context, title, prompt, errMsg string)
 [[ -n "$3" ]] && print -r -- "\nError: $3"
 print -r -- "${1:+\n$1}"
 print
-read -rs "?$2: " _p
+read -rs "?$2: " _p || { printf CANCEL > "$5"; exit 1; }
 print
-print -n "$_p" > "$4"
+print -n "$_p" > "$4" || { printf CANCEL > "$5"; exit 1; }
 printf OK > "$5"`
 
 	_ = exec.CommandContext(ctx, "tmux", "-S", p.sock, "popup", "-E", "-w", "72", "-h", "10",
@@ -150,48 +168,42 @@ printf OK > "$5"`
 	}
 	defer f.Close()
 
+	written := false
 	secret.Do(func() {
-		var pinBuf [512]byte
-		n, err := f.Read(pinBuf[:])
-		if err != nil || n == 0 {
+		pin, err := io.ReadAll(f)
+		if err != nil {
 			return
 		}
-
-		var encBuf [2048]byte
-		encLen := 0
-		encBuf[encLen] = 'D'
-		encLen++
-		encBuf[encLen] = ' '
-		encLen++
-
-		const hex = "0123456789ABCDEF"
-		for i := 0; i < n; i++ {
-			c := pinBuf[i]
-			if c < 0x20 || c == '%' || c > 0x7e {
-				encBuf[encLen] = '%'
-				encLen++
-				encBuf[encLen] = hex[c>>4]
-				encLen++
-				encBuf[encLen] = hex[c&0xF]
-				encLen++
-			} else {
-				encBuf[encLen] = c
-				encLen++
-			}
+		out := encodePinD(pin)
+		clear(pin)
+		if _, err := os.Stdout.Write(out); err == nil {
+			written = true
 		}
-		encBuf[encLen] = '\n'
-		encLen++
-
-		os.Stdout.Write(encBuf[:encLen])
+		clear(out)
 	})
 
-	return true
+	return written
+}
+
+// encodePinD builds the Assuan "D <percent-encoded pin>\n" line.
+func encodePinD(pin []byte) []byte {
+	out := make([]byte, 0, 2+len(pin)*3+1)
+	out = append(out, 'D', ' ')
+	const hex = "0123456789ABCDEF"
+	for _, c := range pin {
+		if c < 0x20 || c == '%' || c > 0x7e {
+			out = append(out, '%', hex[c>>4], hex[c&0xF])
+		} else {
+			out = append(out, c)
+		}
+	}
+	return append(out, '\n')
 }
 
 func (p *tmuxPrompter) Confirm(ctx context.Context, desc string) bool {
 	stFile, err := makeTempFile()
 	if err != nil {
-		return true
+		return false
 	}
 	stPath := stFile.Name()
 	stFile.Close()
@@ -199,7 +211,7 @@ func (p *tmuxPrompter) Confirm(ctx context.Context, desc string) bool {
 
 	const zshScript = `emulate zsh
 print -r -- "\n$1\n"
-read -r "?[Enter] confirm  [q] cancel: " _a
+read -r "?[Enter] confirm  [q] cancel: " _a || { printf CANCEL > "$2"; exit 1; }
 [[ "$_a" == q* ]] && printf CANCEL > "$2" || printf OK > "$2"`
 
 	_ = exec.CommandContext(ctx, "tmux", "-S", p.sock, "popup", "-E", "-w", "72", "-h", "8",

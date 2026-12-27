@@ -8,6 +8,8 @@
     allowedUDPPorts = settings.network.firewall.allowedUDPPorts;
     allowedUDPPortRanges = settings.network.firewall.allowedUDPPortRanges;
     interfaces.tailscale0.allowedTCPPorts = settings.network.firewall.tailnetTCPPorts;
-    checkReversePath = false;
+    # loose (not false) keeps Tailscale subnet-router/exit-node asymmetry working
+    # while still rejecting unroutable source addresses.
+    checkReversePath = "loose";
   };
 }

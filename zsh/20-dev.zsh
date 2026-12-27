@@ -194,7 +194,7 @@ _vald_generate_mod() {
 }
 
 valddep() {
-	cd "$GOPATH/src/github.com/vdaas/vald" || return 1
+	pushd "$GOPATH/src/github.com/vdaas/vald" >/dev/null || return 1
 	"${_rm[@]:-rm}" go.mod go.sum
 	"${_cp[@]:-cp}" hack/go.mod.default go.mod
 	GOPRIVATE=github.com/vdaas/vald,github.com/vdaas/vald/apis go mod tidy
@@ -206,16 +206,19 @@ valddep() {
 	rg 'k8s|opentelemetry|containerd' hack/go.mod.default >>hack/go.mod.default3
 	echo ")" >>hack/go.mod.default3
 
-	command mv go.mod go.sum /tmp/
+	local _tmpdir
+	_tmpdir=$(mktemp -d) || { popd >/dev/null; return 1; }
+	command mv go.mod go.sum "$_tmpdir/"
 	"${_cp[@]:-cp}" hack/go.mod.default3 go.mod
 	GOPRIVATE=github.com/vdaas/vald,github.com/vdaas/vald/apis go mod tidy
 
 	_vald_generate_mod hack/go.mod.default3
 
-	command mv /tmp/go.mod /tmp/go.sum .
+	command mv "$_tmpdir/go.mod" "$_tmpdir/go.sum" .
+	"${_rm[@]:-rm}" "$_tmpdir"
 	$EDITOR -d hack/go.mod.default hack/go.mod.default2
 	$EDITOR -d hack/go.mod.default hack/go.mod.default3
-	cd -
+	popd >/dev/null
 }
 
 if (($+commands[gcloud])); then

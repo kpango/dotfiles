@@ -9,7 +9,7 @@ git/status:
 
 ## show git diff (staged and unstaged)
 git/diff:
-	git diff
+	git diff HEAD
 
 ## stage tracked changes and commit with MSG (default: "chore: update dotfiles")
 git/commit:

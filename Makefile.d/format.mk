@@ -1,14 +1,14 @@
 .PHONY: format format/zsh format/dockerfile format/nix format/yaml format/go format/rust format/json format/md format/makefile format/conf format/convert-to-zsh
 
-FORMAT_ZSH_FILES ?= $(shell find $(ROOTDIR) -type f \( -name "*.zsh" -o -name "zshrc" -o -name ".zshrc" \) -not -path "*/.git/*")
-FORMAT_DOCKER_FILES ?= $(shell find $(ROOTDIR) -type f \( -name "*.Dockerfile" -o -name "Dockerfile" \) -not -path "*/.git/*")
-FORMAT_NIX_FILES ?= $(shell find $(ROOTDIR) -type f -name "*.nix" -not -path "*/.git/*")
-FORMAT_YAML_FILES ?= $(shell find $(ROOTDIR) -type f \( -name "*.yaml" -o -name "*.yml" \) -not -path "*/.git/*")
-FORMAT_GO_FILES ?= $(shell find $(ROOTDIR) -type f -name "*.go" -not -path "*/.git/*")
-FORMAT_RUST_FILES ?= $(shell find $(ROOTDIR) -type f -name "*.rs" -not -path "*/.git/*")
-FORMAT_MD_FILES ?= $(shell find $(ROOTDIR) -type f -name "*.md" -not -path "*/.git/*")
-FORMAT_MAKEFILE_FILES ?= $(shell find $(ROOTDIR) -type f \( -name "Makefile" -o -name "*.mk" \) -not -path "*/.git/*")
-FORMAT_CONF_FILES ?= $(shell find $(ROOTDIR) -type f -name "*.conf" -not -path "*/.git/*")
+FORMAT_ZSH_FILES ?= $(shell find $(ROOTDIR) -type f \( -name "*.zsh" -o -name "zshrc" -o -name ".zshrc" \) -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*")
+FORMAT_DOCKER_FILES ?= $(shell find $(ROOTDIR) -type f \( -name "*.Dockerfile" -o -name "Dockerfile" \) -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*")
+FORMAT_NIX_FILES ?= $(shell find $(ROOTDIR) -type f -name "*.nix" -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*")
+FORMAT_YAML_FILES ?= $(shell find $(ROOTDIR) -type f \( -name "*.yaml" -o -name "*.yml" \) -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*")
+FORMAT_GO_FILES ?= $(shell find $(ROOTDIR) -type f -name "*.go" -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*")
+FORMAT_RUST_FILES ?= $(shell find $(ROOTDIR) -type f -name "*.rs" -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*")
+FORMAT_MD_FILES ?= $(shell find $(ROOTDIR) -type f -name "*.md" -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*")
+FORMAT_MAKEFILE_FILES ?= $(shell find $(ROOTDIR) -type f \( -name "Makefile" -o -name "*.mk" \) -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*")
+FORMAT_CONF_FILES ?= $(shell find $(ROOTDIR) -type f -name "*.conf" -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*")
 # Scripts excluded from bash→zsh conversion.
 # Matched as *<suffix> against the full path; must stay bash: run inside Docker/container
 # environments or the NixOS installer where zsh is absent.
@@ -106,12 +106,12 @@ format/rust:
 
 ## format JSON files with prettier (falls back to jq)
 format/json:
-	@if find $(ROOTDIR) -type f -name "*.json" -not -path "*/.git/*" -print -quit | grep -q .; then \
+	@if find $(ROOTDIR) -type f -name "*.json" -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*" -print -quit | grep -q .; then \
 		echo "Formatting JSON files..."; \
 		if command -v prettier >/dev/null 2>&1; then \
-			find $(ROOTDIR) -type f -name "*.json" -not -path "*/.git/*" | xargs -r prettier --write; \
+			find $(ROOTDIR) -type f -name "*.json" -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*" | xargs -r prettier --write; \
 		elif command -v jq >/dev/null 2>&1; then \
-			find $(ROOTDIR) -type f -name "*.json" -not -path "*/.git/*" | while IFS= read -r f; do jq . "$$f" > "$$f.tmp" && mv "$$f.tmp" "$$f"; done; \
+			find $(ROOTDIR) -type f -name "*.json" -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*" | while IFS= read -r f; do jq . "$$f" > "$$f.tmp" && mv "$$f.tmp" "$$f"; done; \
 		else \
 			echo "No JSON formatter found (prettier or jq)"; \
 		fi \
@@ -119,10 +119,10 @@ format/json:
 
 ## format Markdown files with prettier
 format/md:
-	@if find $(ROOTDIR) -type f -name "*.md" -not -path "*/.git/*" -print -quit | grep -q .; then \
+	@if find $(ROOTDIR) -type f -name "*.md" -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*" -print -quit | grep -q .; then \
 		echo "Formatting Markdown files..."; \
 		if command -v prettier >/dev/null 2>&1; then \
-			find $(ROOTDIR) -type f -name "*.md" -not -path "*/.git/*" | xargs -r prettier --write; \
+			find $(ROOTDIR) -type f -name "*.md" -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*" | xargs -r prettier --write; \
 		else \
 			echo "No Markdown formatter found (prettier)"; \
 		fi \
@@ -145,7 +145,7 @@ format/makefile:
 ## rewrite bash shebangs to zsh and reformat (one-shot migration; skips BASH_KEEP_SCRIPTS)
 format/convert-to-zsh:
 	@echo "Converting bash scripts to zsh..."
-	@find "$(ROOTDIR)" -not -path "*/.git/*" -name "*.sh" -type f | \
+	@find "$(ROOTDIR)" -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*" -name "*.sh" -type f | \
 	while IFS= read -r f; do \
 		skip=0; \
 		for excl in $(BASH_KEEP_SCRIPTS); do \

@@ -113,7 +113,7 @@ if (($+commands[gpg])); then
 			# archive itself isn't world-readable either. Only delete backup_dir
 			# once tar has actually succeeded -- otherwise a failed archive
 			# silently takes the only copy of the exported keys down with it.
-			if ( umask 077; tar Jcvf "$HOME/Downloads/gpgbackup.tar.gz" "$backup_dir" ); then
+			if ( umask 077; tar -C "$HOME" Jcvf "$HOME/Downloads/gpgbackup.tar.gz" gpgbackup ); then
 				"${_rm[@]:-rm}" "$backup_dir"
 			else
 				print -u2 "gpgbackup: tar failed, leaving $backup_dir in place (not deleted)"
@@ -126,7 +126,7 @@ if (($+commands[gpg])); then
 	gpgrestore() {
 		local backup_dir="$HOME/gpgbackup"
 		if (($+commands[tar])); then
-			sudo tar Jxvf "$HOME/Downloads/gpgbackup.tar.gz" || return
+			tar -C "$HOME" Jxvf "$HOME/Downloads/gpgbackup.tar.gz" || return
 		fi
 		gpg --import "$backup_dir/${GIT_USER}-secret.key"
 		gpg --import-ownertrust "$backup_dir/${GIT_USER}-ownertrust.txt"

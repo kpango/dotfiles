@@ -63,8 +63,10 @@ if (($+commands[git])); then
 
 	# Get default branch name (local symbolic-ref first; network fallback if unset)
 	gitdefaultbranch() {
-		git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's|refs/remotes/origin/||' ||
-			git remote show origin | sed -n 's/.*HEAD branch: *//p'
+		local _br=""
+		_br=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's|refs/remotes/origin/||')
+		[[ -n "$_br" ]] || _br=$(git remote show origin 2>/dev/null | sed -n 's/.*HEAD branch: *//p' | head -n 1)
+		print -r -- "$_br"
 	}
 	alias gitdb=gitdefaultbranch
 
@@ -249,7 +251,7 @@ if (($+commands[git])); then
 		}
 		git push --force-with-lease || {
 			echo "Failed to force push -- reverting the amend"
-			git reset --hard "$orig_head" 2>/dev/null
+			git reset --soft "$orig_head" 2>/dev/null
 			return 1
 		}
 	}

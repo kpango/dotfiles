@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func silenceStdout(b *testing.B) {
@@ -108,12 +109,14 @@ func BenchmarkReadCacheToStdout(b *testing.B) {
 
 	var cpBuf [128]byte
 	cpNT := appendCachePathNT(cpBuf[:0], dir)
-	headMtime := findGitHeadMtime(dir)
+	headMtime, headHash := findGitHeadMtime(dir)
 	var keyBuf [512]byte
 	key := keyBuf[:0]
 	key = append(key, dir...)
 	key = append(key, ':')
 	key = strconv.AppendInt(key, headMtime, 10)
+	key = append(key, ':')
+	key = strconv.AppendUint(key, headHash, 16)
 
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -439,6 +442,13 @@ users:
 	if _, okMissing := parseKubeContextNamespace(data, "nonexistent"); okMissing {
 		t.Fatalf("parseKubeContextNamespace for nonexistent should return false")
 	}
+	// '#' inside an unquoted value is preserved unless preceded by whitespace.
+	if got := cleanYAMLValue([]byte("prod#blue")); got != "prod#blue" {
+		t.Fatalf("cleanYAMLValue(prod#blue) = %q", got)
+	}
+	if got := cleanYAMLValue([]byte("prod#blue # comment")); got != "prod#blue" {
+		t.Fatalf("cleanYAMLValue(prod#blue # comment) = %q", got)
+	}
 }
 
 func TestCleanYAMLValue(t *testing.T) {
@@ -516,6 +526,32 @@ func TestBuildRightStatus(t *testing.T) {
 	}
 }
 
+func TestGitHeadHashChangesWithSameMtime(t *testing.T) {
+	td := t.TempDir()
+	gitDir := filepath.Join(td, ".git")
+	if err := os.MkdirAll(gitDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	head := filepath.Join(gitDir, "HEAD")
+	if err := os.WriteFile(head, []byte("ref: refs/heads/main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fixed := time.Unix(1700000000, 0)
+	if err := os.Chtimes(head, fixed, fixed); err != nil {
+		t.Fatal(err)
+	}
+	m1, h1 := findGitHeadMtime(td)
+	if err := os.WriteFile(head, []byte("ref: refs/heads/dev\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(head, fixed, fixed); err != nil {
+		t.Fatal(err)
+	}
+	m2, h2 := findGitHeadMtime(td)
+	if m1 != m2 || h1 == h2 {
+		t.Fatalf("hash did not change at same mtime: m1=%d m2=%d h1=%x h2=%x", m1, m2, h1, h2)
+	}
+}
 func TestKubeCacheKeyIncludesPathsAndColors(t *testing.T) {
 	k1 := kubeCacheKey("green", "brightcyan", []string{"/tmp/a"})
 	k2 := kubeCacheKey("green", "brightcyan", []string{"/tmp/b"})
@@ -715,5 +751,78 @@ func TestKubeShellCacheKeyInterop(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(td, "timeout.log")); err != nil {
 		t.Fatalf("expected timeout wrapper to be selected: %v", err)
+	}
+}
+
+func TestReadFDStack(t *testing.T) {
+	p := t.TempDir() + "/data"
+	if err := os.WriteFile(p, []byte("hello"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fd, err := os.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf [16]byte
+	n, ok := readFDStack(int(fd.Fd()), buf[:])
+	fd.Close()
+	if !ok || string(buf[:n]) != "hello" {
+		t.Fatalf("readFDStack = %q ok=%v", buf[:n], ok)
+	}
+	var tiny [3]byte
+	fd2, err := os.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, ok = readFDStack(int(fd2.Fd()), tiny[:])
+	fd2.Close()
+	if ok {
+		t.Fatal("readFDStack accepted an oversized file")
+	}
+	// Exact buffer fit is valid.
+	fd3, err := os.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var exact [5]byte
+	n, ok = readFDStack(int(fd3.Fd()), exact[:])
+	fd3.Close()
+	if !ok || n != 5 || string(exact[:n]) != "hello" {
+		t.Fatalf("readFDStack exact fit = %q n=%d ok=%v", exact[:n], n, ok)
+	}
+}
+
+func TestPaneCacheStrictRecord(t *testing.T) {
+	td := t.TempDir()
+	cp := td + "/cache"
+	key := []byte("dir:123")
+	nt := append([]byte(cp), 0)
+	writePaneCache(cp, key, []byte("~/x"), []byte("main"))
+
+	old := os.Stdout
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = w
+	ok := readCacheToStdout(nt, key, false)
+	w.Close()
+	os.Stdout = old
+	out, _ := io.ReadAll(r)
+	r.Close()
+	if !ok || string(out) != "~/x" {
+		t.Fatalf("valid cache read ok=%v out=%q", ok, out)
+	}
+	for name, payload := range map[string]string{
+		"unterminated": "dir:123\n~/x\nmain",
+		"extra-line":   "dir:123\n~/x\nmain\n\n",
+		"wrong-key":    "dir:999\n~/x\nmain\n",
+	} {
+		if err := os.WriteFile(cp, []byte(payload), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if readCacheToStdout(nt, key, false) {
+			t.Fatalf("%s cache accepted", name)
+		}
 	}
 }

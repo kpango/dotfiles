@@ -278,6 +278,30 @@ var (
 
 // linuxCPUTempC reads CPU die/core temperature directly from /sys/class/hwmon
 // without spawning `sensors`. Matches tmux-cpu's `Core *` / `Tccd*` average.
+// classifyCPUSensor reports whether hwmon's name is a primary CPU sensor
+// (coretemp/k10temp/zenpower) or a fallback CPU thermal zone.
+func classifyCPUSensor(name []byte) (primary, fallback bool) {
+	primary = bytes.Equal(name, []byte("coretemp")) || bytes.Equal(name, []byte("k10temp")) || bytes.Equal(name, []byte("zenpower"))
+	fallback = bytes.Equal(name, []byte("cpu_thermal")) || bytes.Equal(name, []byte("acpitz"))
+	return primary, fallback
+}
+
+// validCPUSensor checks that the current hwmon<h>/name is still a CPU sensor
+// (hwmon indices can renumber across reboots while the persistent cache survives).
+func validCPUSensor(h int) bool {
+	var dbuf [64]byte
+	var nbuf [64]byte
+	d := append(dbuf[:0], "/sys/class/hwmon/hwmon"...)
+	d = strconv.AppendInt(d, int64(h), 10)
+	nameNT := append(d, "/name\x00"...)
+	nameBytes, ok := readSmallFileNT(nameNT, nbuf[:])
+	if !ok {
+		return false
+	}
+	primary, fallback := classifyCPUSensor(bytes.TrimSpace(nameBytes))
+	return primary || fallback
+}
+
 func linuxCPUTempC() (int, bool) {
 	var buf [64]byte
 
@@ -304,7 +328,7 @@ func linuxCPUTempC() (int, bool) {
 				indices = append(indices, int(idxVal))
 				rest = nextRest
 			}
-			if len(indices) > 0 {
+			if len(indices) > 0 && validCPUSensor(int(hVal)) {
 				if temp, ok := readHwmonTemps(int(hVal), indices, buf[:]); ok {
 					cachedHwmonH = int(hVal)
 					cachedHwmonIndices = indices
@@ -328,8 +352,7 @@ func linuxCPUTempC() (int, bool) {
 			continue
 		}
 		name := bytes.TrimSpace(nameBytes)
-		isPrimary := bytes.Equal(name, []byte("coretemp")) || bytes.Equal(name, []byte("k10temp")) || bytes.Equal(name, []byte("zenpower"))
-		isFallback := bytes.Equal(name, []byte("cpu_thermal")) || bytes.Equal(name, []byte("acpitz"))
+		isPrimary, isFallback := classifyCPUSensor(name)
 		if !isPrimary && !isFallback {
 			continue
 		}
