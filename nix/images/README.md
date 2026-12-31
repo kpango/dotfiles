@@ -86,7 +86,7 @@ dev's `~/go/src/github.com/kpango/dotfiles` is a git checkout (one commit), whic
 | -------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | `llvm.nix`     | one LLVM 23 instead of 21 + 23; drops the static `.a` archives of clang/llvm (-1.3 GiB in dev)  | cannot link against LLVM itself                     |
 | `wrappers.nix` | ripgrep-all and t-rec lose the ffmpeg/pandoc helpers their wrappers put on PATH (-1.3 GiB each) | rga reads no docx/epub/media, t-rec writes no mp4   |
-| `upx.nix`      | `upx --lzma -1` on big static Go tools (k9s, trivy, helm, kubectl, ...)                         | ~150 ms per start, under a minute per big tool, small registry gain |
+| `upx.nix`      | `upx -9` on big static Go tools (k9s, trivy, helm, kubectl, ...)                                | ~150 ms per start, minutes of build, little gz gain |
 
 Delete a line in `size/default.nix` to turn one off; each file says how.
 
