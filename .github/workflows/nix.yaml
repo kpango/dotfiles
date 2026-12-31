@@ -111,6 +111,8 @@ jobs:
       - uses: ./.github/actions/nix-setup
       - name: nix flake check --no-build
         run: make nix/test/check
+      - name: Test opt-in legacy Home Manager mirror recovery
+        run: make nix/test/mirror
       - name: Lint (statix, deadnix)
         run: make nix/lint
 

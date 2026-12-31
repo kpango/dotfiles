@@ -28,6 +28,49 @@ The host is detected from the hostname (`desk-threadripper`→`tr`, `proart`, ..
 | `make nix/upgrade`   | Update `flake.lock` to the latest inputs, rebuild, activate. Falls back to the previous lock if it won't build. |
 | `make nix/update`    | Only update `flake.lock` (no build).                                                                            |
 | `make nix/test/eval` | Evaluate every host (fast check before committing).                                                             |
+| `make nix/test/mirror` | Build the pinned Home Manager regression for the legacy Make directory mirrors (needs a non-root builder).      |
+
+## One-time recovery for legacy Make directory links (NixOS)
+
+On x1 and p1, Home Manager's `checkLinkTargets` can report `would be clobbered` for five old
+Make directory links: `~/.zfunc`, `~/.tmux.conf.d`, `~/.config/helix/themes`, and
+`~/.config/ghostty/{themes,shaders}`. Home Manager's `.hm-bak` setting does not back up those symlinks.
+
+From the repo root, run as the affected user (no sudo). Do not run Make installs, Home Manager
+activation, or other changes to these paths at the same time. The command is manual, not part of activation.
+`--apply` refuses root and refuses any host whose `/etc/os-release` `ID` is not `nixos`, because a
+Make-managed link is only a collision where Home Manager has to adopt it. Eligibility is based on the
+exact links, not the hostname; x1 and p1 are the hosts where this collision has been confirmed.
+
+```sh
+nix/scripts/recover-legacy-mirrors.sh          # preview; makes no changes
+nix/scripts/recover-legacy-mirrors.sh --apply  # only after reviewing the preview
+```
+
+The script only moves links whose literal targets are the corresponding directories in
+`~/go/src/github.com/kpango/dotfiles`, even if the checkout is a symlink. It skips real
+files/directories, other links, and destinations with symlinked parents. Each link is renamed
+in place to `<path>.make-link-bak` using GNU `mv` with no copy or overwrite. If a backup
+already exists for a matching link, the script stops.
+
+An exact link whose checkout directory is gone is reported and left alone. If a rename moves an
+unexpected entry, the script restores only that object (pinned by a hardlink, so a sidecar replaced
+at the last moment keeps its own object) without overwriting anything, then stops. If the original
+name is occupied, it preserves and reports every path involved. If the destination parent moved, it reports
+the sidecar's location without trying to restore it.
+Prior moves are not rolled back. After successful recovery, retry your normal deployment.
+Unrelated collisions still need to be resolved separately.
+
+To undo a move, inspect the saved link with `readlink` and make sure both parent paths are real
+directories and the original name is vacant. For example:
+
+```sh
+mv --no-copy --update=none-fail -T -- "$HOME/.zfunc.make-link-bak" "$HOME/.zfunc"
+```
+
+If Home Manager has already installed a new link there, do not overwrite it. Keep the sidecar
+until you have deliberately vacated the original path. Restoring an old link brings back its
+Home Manager collision.
 
 ## Adding a host and checking invariants
 

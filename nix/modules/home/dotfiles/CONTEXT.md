@@ -22,5 +22,6 @@
 ## 4. 既知の制約と非目標 (Constraints & Non-Goals)
 
 - **制約**: `home.activation` からの make 呼び出しは、`nix/switch` 実行時の対話的 sudo 認証のキャッシュに依存する。キャッシュが切れていると activation 中に sudo の対話プロンプトが発生し得る（許容済みトレードオフ）。
-- **制約**: NixOS ホスト（p1/x1/g2/tr）は実機で未検証。`make nix/test/eval`（評価のみ）の正しさのみ確認済み。
+- **制約**: `make nix/test/eval` は全ホストで通る。実機の Home Manager activation は x1/p1 で確認済み（2027-01-01: 旧 Make ディレクトリ symlink 5 本で `checkLinkTargets` が失敗、NixOS generation 自体は適用済み）。g2/tr/proart は未検証。
+- **制約**: Home Manager の `checkLinkTargets` は、旧 `make dotfiles/install` が作ったディレクトリ symlink を引き継げない（symlink は backup 対象外、`cmp -s` はディレクトリで失敗し `.hm-bak` は残らない）。該当 5 本は activation を自動変更せず、`nix/scripts/recover-legacy-mirrors.sh` で人が明示的に退避する。回帰は `make nix/test/mirror`（pinned Home Manager の checker のみ実行、activation はしない）。
 - **Non-Goals**: `darwin.nix` の `.gnupg/gpg-agent.conf`（Nix 派生値）を Make 側へ移行することはしない。`ARCH_LINK_MAP`/`ARCH_SUDO_*` 系の Make 経路への統合もしない（Invariant-3）。

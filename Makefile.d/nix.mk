@@ -2,7 +2,7 @@
 NIX_FLAKE_PATHS := .
 
 .PHONY: nix/setup nix/install/nixos nix/secrets/sops/key nix/secrets/passwd nix/secrets/wifi \
-	nix/test nix/test/eval nix/test/eval/darwin nix/test/check \
+	nix/test nix/test/eval nix/test/eval/darwin nix/test/check nix/test/mirror \
 	nix/test/dry-run nix/test/dry-run/darwin \
 	nix/test/build nix/test/build/darwin \
 	nix/test/vm nix/test/vm/build \
@@ -347,6 +347,7 @@ nix/pull:
 #   nix/test/eval            — evaluate every NixOS host's system derivation (drvPath; nothing is built)
 #   nix/test/eval/darwin     — evaluate the darwin host's system derivation (drvPath; nothing is built)
 #   nix/test/check           — nix flake check --no-build (type-checks all outputs)
+#   nix/test/mirror          — build the pinned Home Manager legacy-mirror recovery regression
 #   nix/test/dry-run         — resolve NixOS derivation graph (NIX_HOST_NAME) without building binaries
 #   nix/test/dry-run/darwin  — resolve the darwin host's derivation graph, same way
 #   nix/test/build           — full NixOS system closure build (slow; useful before switch)
@@ -421,6 +422,16 @@ nix/test/check:
 	@echo "==================================================="
 	@$(NIX_RUN) flake check --no-build $(NIX_FLAGS)
 	@echo "  flake check passed."
+
+## Build only the opt-in legacy Make directory mirror recovery regression (pinned
+## Home Manager checkLinkTargets, never activation). Needs a non-root builder:
+## native Nix or CI, not the root single-user Docker fallback.
+nix/test/mirror:
+	@echo "==================================================="
+	@echo " nix/test/mirror — legacy mirror recovery"
+	@echo "==================================================="
+	@$(NIX_RUN) build --no-link $(NIX_FLAGS) -L .#checks.x86_64-linux.plain-mirror-migration
+	@echo "  legacy mirror recovery check passed."
 
 ## Dry-run build: fully resolve the derivation graph for NIX_HOST_NAME without
 ## downloading/compiling anything. Catches missing packages and hash mismatches.
