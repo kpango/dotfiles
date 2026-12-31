@@ -48,10 +48,10 @@ contents; the CI planner compares derivation paths in pure evaluation, which is 
 | ----------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `<name>.nix` (14) | one image: its packages, env, entrypoint and the tools that exist only there                                          |
 | `default.nix`     | wires the 14 files together (`defs`), returns `images`                                                                |
-| `mk-image.nix`    | the plumbing every image has: user kpango (1000), NOPASSWD sudo, `/.dockerenv`, TZ/LANG/TERM, PATH, layers            |
+| `mk-image.nix`    | the plumbing every image has: user kpango (1000), NOPASSWD sudo, `/.dockerenv`, TZ/LANG/TERM, PATH, layers (≤25)      |
 | `core.nix`        | shell minimum + C toolchain that every image carries; the trimmed locale                                              |
 | `home.nix`        | home-manager container profile; dev evaluates `modules/home` unchanged with it (same zsh/tmux/git/helix as the hosts) |
-| `size/`           | three image-only size hacks, one file each with WHY / HOW / REMOVE (below)                                            |
+| `size/`           | three image-only size hacks and `split_layers.py`, which `mk-image.nix` uses to keep layers few and bounded           |
 | `checks.nix`      | `devenv-layers`                                                                                                       |
 | `nix-conf.nix`    | nix.conf, registry pin and profile PATH for using Nix inside `nix` and `dev`                                          |
 
@@ -60,6 +60,13 @@ Folding decisions: `env.Dockerfile` is the user setup in `mk-image.nix` plus the
 `tools` is base + AI CLIs/LSPs + vald; `dev` is the union. Rust keeps rustup as the front end (a baked nightly would need
 rust-overlay/fenix, a new input). `go.env` is installed as `~/.config/go/env` (the Dockerfile wrote into GOROOT, a read-only store
 path here). dev keeps `ENTRYPOINT docker-entrypoint` (docker:dind's behaviour) and `CMD /usr/bin/zsh`.
+
+### Layer policy
+
+Every image seeds dockerTools' popularity layering with `autoLayers` (8, at most 7 store groups), then
+`split_layers.py` splits oversized groups by NAR bytes up to `maxLayers - 1` store layers; the customisation
+layer takes the last slot (`maxLayers = 25`, soft target 512 MiB NAR per layer; single store paths cannot be
+split). Every store path stays in exactly one layer, so no package or binary is dropped.
 
 ## Using Nix inside `nix` and `dev`
 
@@ -79,7 +86,7 @@ dev's `~/go/src/github.com/kpango/dotfiles` is a git checkout (one commit), whic
 | -------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | `llvm.nix`     | one LLVM 23 instead of 21 + 23; drops the static `.a` archives of clang/llvm (-1.3 GiB in dev)  | cannot link against LLVM itself                     |
 | `wrappers.nix` | ripgrep-all and t-rec lose the ffmpeg/pandoc helpers their wrappers put on PATH (-1.3 GiB each) | rga reads no docx/epub/media, t-rec writes no mp4   |
-| `upx.nix`      | `upx -9` on big static Go tools (k9s, trivy, helm, kubectl, ...)                                | ~150 ms per start, minutes of build, little gz gain |
+| `upx.nix`      | `upx --lzma -1` on big static Go tools (k9s, trivy, helm, kubectl, ...)                         | ~150 ms per start, under a minute per big tool, small registry gain |
 
 Delete a line in `size/default.nix` to turn one off; each file says how.
 

@@ -100,8 +100,12 @@ name:
   cmd ? [ "/usr/bin/zsh" ],
   extraCommands ? "",
   fakeRootCommands ? "",
-  maxLayers ? 100,
-  dockerTools ? pkgs.dockerTools,
+  # Total image layers: store layers plus the customisation layer. The seed
+  # below keeps the popularity-selected groups; oversized groups are split by
+  # NAR bytes, never dropping store paths, up to maxLayers - 1 store layers.
+  maxLayers ? 25,
+  autoLayers ? 8,
+  layerTarget ? 512 * 1024 * 1024,
   # extra OCI labels on top of the common set below
   labels ? { },
   # nix and dev: use Nix inside the container (nix-conf.nix)
@@ -132,12 +136,42 @@ let
   # toolchain link, ...) would be deleted and leave dangling symlinks. This file lists them (their text carries the
   # references), which registers and roots them.
   gcRoots = pkgs.writeTextDir "share/image-gc-roots" (extraCommands + fakeRootCommands);
+  buildPkgs = pkgs.buildPackages;
+  splitLayers =
+    buildPkgs.runCommand "split-layers.py" { nativeBuildInputs = [ buildPkgs.python3 ]; }
+      ''
+        cp ${./size/split_layers.py} split_layers.py
+        cp ${./size/test_split_layers.py} test_split_layers.py
+        python3 -B -m unittest -v test_split_layers
+        cp split_layers.py "$out"
+      '';
+  dockerTools = pkgs.dockerTools.override {
+    buildPackages = buildPkgs // {
+      dockerAutoLayer =
+        args:
+        # A base image would consume part of the layer budget; these images have none.
+        assert args.fromImage == null;
+        (buildPkgs.dockerAutoLayer args).overrideAttrs (old: {
+          buildCommand =
+            old.buildCommand
+            + "\n"
+            + ''
+              # auto-layer seeds the shared groups within autoLayers - 1 store
+              # layers; split the large ones by NAR bytes within the remaining cap.
+              python3 -P ${splitLayers} "$NIX_ATTRS_JSON_FILE" "$out" ${toString (maxLayers - 1)} ${toString layerTarget} > split-layers.json
+              mv split-layers.json "$out"
+            '';
+        });
+    };
+  };
 in
+assert autoLayers >= 2 || throw "autoLayers must be at least 2";
+assert maxLayers > autoLayers || throw "maxLayers must exceed autoLayers";
 dockerTools.streamLayeredImage {
   name = "${user.name}/${name}";
   tag = version;
   inherit created;
-  inherit maxLayers;
+  maxLayers = autoLayers;
   contents = [ profile ] ++ lib.optional nixConf gcRoots;
   # The Nix database holds the image's own store paths. /nix and /nix/store belong to the image user (single-user Nix,
   # below); the store paths themselves stay root's, because sudo refuses plugins and config that another user owns.
