@@ -107,7 +107,17 @@ chk "api.enabler.ne.jp pinned to NGN DNS answer in /etc/hosts (CONTEXT Q41)" sh 
 echo "== OS & network tuning (CONTEXT Q49 / Q50)"
 chk "/dev/boot queue scheduler=deadline, rotational=0" sh -c 'grep -q "\[deadline\]" /sys/block/boot/queue/scheduler && [ "$(cat /sys/block/boot/queue/rotational)" = 0 ]'
 for p in 5434 5432; do
-  chk "pg port $p: checkpoint=15min, wal_comp=on, fsync=on, fpw=on, jit=off" bash -c 'o=$(su - postgres -c "psql -p $1 -tAc \"SHOW checkpoint_timeout; SHOW wal_compression; SHOW fsync; SHOW full_page_writes; SHOW jit;\"" | tr "\n" " "); [ "$o" = "15min on on on off " ]' _ "$p"
+  case "$p" in 5434) c=apps ;; 5432) c=main ;; esac
+  chk "pg $c port $p: checkpoint=15min, wal_comp=on|pglz, fsync=on, fpw=on, jit=off" bash -c '
+    clusters=$(pg_lsclusters --no-header) || exit 1
+    version=$(awk -v port="$1" -v name="$2" "$3" <<< "$clusters") || exit 1
+    [[ $version =~ ^[0-9]+(\.[0-9]+)?$ ]] || exit 1
+    o=$(runuser -u postgres -- env -i PATH="$PATH" PGCONNECT_TIMEOUT=3 psql --dbname=postgres --cluster "$version/$2" -X -v ON_ERROR_STOP=1 -tAc "$4") || exit 1
+    case "$o" in
+      "15min|on|on|on|off"|"15min|pglz|on|on|off") exit 0 ;;
+      *) exit 1 ;;
+    esac' _ "$p" "$c" '$2 == name && $3 == port && $4 ~ /^online(,|$)/ {print $1}' \
+    "SELECT current_setting('checkpoint_timeout'), current_setting('wal_compression'), current_setting('fsync'), current_setting('full_page_writes'), current_setting('jit');"
 done
 chk "vm.page-cluster=0, vfs_cache_pressure=100, watermark_scale_factor=50" sh -c '[ "$(sysctl -n vm.page-cluster)" = 0 ] && [ "$(sysctl -n vm.vfs_cache_pressure)" = 100 ] && [ "$(sysctl -n vm.watermark_scale_factor)" = 50 ]'
 chk "CPU priority: nextdns NI=-10 & tailscaled NI=-5" bash -c '[ "$(ps -o ni= -p "$(systemctl show -p MainPID --value nextdns.service)" | tr -d "[:space:]")" = "-10" ] && [ "$(ps -o ni= -p "$(systemctl show -p MainPID --value tailscaled.service)" | tr -d "[:space:]")" = "-5" ]'
