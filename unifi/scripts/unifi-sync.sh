@@ -31,6 +31,7 @@ case "$MODE" in
 esac
 
 if [ "$MODE" = test ]; then
+  bash "$UNIFI_SCRIPTS/test-udm-pg-tune.sh"
   cd "$UNIFI_DIR/unifictl" && go vet ./... && go test ./...
   exit 0
 fi
