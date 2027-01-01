@@ -1,5 +1,5 @@
 # dockers/dart.Dockerfile (FROM dart:beta).
-{ pkgs, core }:
+{ core }:
 
 {
   packages = core.shell;

@@ -1,7 +1,6 @@
 # dockers/rust.Dockerfile: rustup + the cargo-binstall tool list.
 {
   pkgs,
-  lib,
   core,
   c,
   co,
