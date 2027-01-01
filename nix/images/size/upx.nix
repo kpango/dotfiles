@@ -50,7 +50,6 @@ in
   # package names (lib.getName)
   names = [
     "conftest"
-    "dive"
     "docker-slim"
     "gh"
     "golangci-lint"

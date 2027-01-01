@@ -176,13 +176,19 @@ def check_dir_0700(path, label):
 
 
 loaded = {}
-for rel in ("settings.json", "mcp_config.json", "hooks/hooks.json"):
+for rel in ("settings.json", "hooks/hooks.json"):
     try:
         raw = read_regular_bytes(os.path.join(script_dir, rel))
         loaded[rel] = load_strict_json(raw)
         emit("p1", "OK", f"{rel} valid JSON")
     except Exception:
         emit("p1", "INVALID", f"{rel} valid JSON")
+try:
+    raw = read_regular_bytes(os.path.normpath(os.path.join(script_dir, "..", "..", "mcp", "mcp_config.json")))
+    loaded["mcp_config.json"] = load_strict_json(raw)
+    emit("p1", "OK", "agent/mcp/mcp_config.json valid JSON")
+except Exception:
+    emit("p1", "INVALID", "agent/mcp/mcp_config.json valid JSON")
 
 try:
     raw = read_regular_bytes(os.path.join(script_dir, "policies", "policy.toml"))

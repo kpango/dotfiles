@@ -194,7 +194,7 @@ duk() {
 	local k="${2:-10}"
 	sudo du -h -d 1 "$dir" 2>/dev/null |
 		sort -rh |
-		awk -v d="${dir%/}" -v k="$k" '
+		command awk -v d="${dir%/}" -v k="$k" '
 			$2 == d "/proc" || $2 == d "/sys" || $2 == d "/dev" || $2 == d "/run" { next }
 			$2 != d && $2 != d "/" { print; if (++cnt >= k) exit }
 		'

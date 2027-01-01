@@ -1360,9 +1360,9 @@ async function main() {
       .filter(([, cfg]) => cfg?.exposure !== "codemode")
       .map(([name, cfg]) => `${name}:${String(cfg?.exposure)}`);
     check(
-      "Pi mcp.json declares exposure=\"codemode\" across all 7 MCP servers",
-      parseOk && serverEntries.length === 7 && nonCodemodeServers.length === 0,
-      `servers=${serverEntries.length}/7, nonCodemode=${nonCodemodeServers.join(",") || "0"}`,
+      "Pi mcp.json declares exposure=\"codemode\" across all 8 MCP servers",
+      parseOk && serverEntries.length === 8 && nonCodemodeServers.length === 0,
+      `servers=${serverEntries.length}/8, nonCodemode=${nonCodemodeServers.join(",") || "0"}`,
     );
 
     const defaultEnabledServers = serverEntries

@@ -54,30 +54,115 @@
       golangci-lint = prev.golangci-lint.override {
         buildGo127Module = prev.buildGoModule.override { inherit (final) go; };
       };
-      # sqlx-postgres 0.7.4 relied on never-type fallback to () for discarded
-      # recv_expect results. Make that type explicit; remove once nixpkgs fixes it.
-      lsp-ai =
-        if
-          prev.lsp-ai.version == "0.7.1"
-          && (prev.lsp-ai.cargoHash or null) == "sha256-KR6BmYj3q9w0yGHFq9+l1x989XjiG3mkaZiyDGCYWPA="
-        then
-          prev.lsp-ai.overrideAttrs (old: {
-            # cargoSetupPostUnpackHook makes this copy writable; the pinned
-            # vendor format has no per-file checksums and keeps the lock checksum.
-            postPatch =
-              (old.postPatch or "")
-              + "\n"
-              + ''
-                sqlxPostgres="$cargoDepsCopy/source-registry-0/sqlx-postgres-0.7.4"
-                substituteInPlace "$sqlxPostgres/src/connection/executor.rs" \
-                  --replace-fail '.recv_expect(MessageFormat::ParseComplete)' '.recv_expect::<()>(MessageFormat::ParseComplete)'
-                substituteInPlace "$sqlxPostgres/src/copy.rs" \
-                  --replace-fail '.recv_expect(MessageFormat::ReadyForQuery)' '.recv_expect::<()>(MessageFormat::ReadyForQuery)' \
-                  --replace-fail '.recv_expect(MessageFormat::CommandComplete).await?' '.recv_expect::<()>(MessageFormat::CommandComplete).await?'
-              '';
-          })
-        else
-          prev.lsp-ai;
+      # zvec-grep (npm-only Rust CLI `zg`) and the PyPI `zvec` Python bindings ship
+      # prebuilt platform payloads; pin each platform tarball by registry SRI hash.
+      zvec-grep =
+        let
+          system = prev.stdenv.hostPlatform.system;
+          asset =
+            {
+              x86_64-linux = {
+                url = "https://registry.npmjs.org/@zvec/zvec-grep-linux-x64-gnu/-/zvec-grep-linux-x64-gnu-0.3.1.tgz";
+                hash = "sha512-C7d4qeF+szqOPOCTnGMb45SX4o9PUskMh6hOTEILNbsjqvvZOB3K2J1Ls9j2eya3mAj/2s0En9j9uSyydMMEEQ==";
+              };
+              aarch64-linux = {
+                url = "https://registry.npmjs.org/@zvec/zvec-grep-linux-arm64-gnu/-/zvec-grep-linux-arm64-gnu-0.3.1.tgz";
+                hash = "sha512-KoCvmTGvMujxzsuVj91H50hYKWRx+E1ZaM6EGPUHaTm8438Ci+k82NiQ9v0UG51/P5hWVducyJlE4SVOfNwGKg==";
+              };
+              x86_64-darwin = {
+                url = "https://registry.npmjs.org/@zvec/zvec-grep-darwin-x64/-/zvec-grep-darwin-x64-0.3.1.tgz";
+                hash = "sha512-qVNQdA01ppYnnoUWeDYPeeFgRFn9hfChqXLe7DDzm8amyeQpwR0W5+oVgHBq2+LtAgvoN0e7DtWRP31QaXccpg==";
+              };
+              aarch64-darwin = {
+                url = "https://registry.npmjs.org/@zvec/zvec-grep-darwin-arm64/-/zvec-grep-darwin-arm64-0.3.1.tgz";
+                hash = "sha512-TTK+nxiBPalDjEaFy83jJYzIZFJwVIZtdJxcsKs98dQx4NwbIUNRI2p8smPMeR6anLQvY/OhxA0Cs8LYXsUXjA==";
+              };
+            }
+            .${system} or (throw "zvec-grep: unsupported platform ${system}");
+          isLinux = prev.stdenv.hostPlatform.isLinux;
+        in
+        prev.stdenvNoCC.mkDerivation {
+          pname = "zvec-grep";
+          version = "0.3.1";
+          src = prev.fetchurl { inherit (asset) url hash; };
+          nativeBuildInputs = prev.lib.optional isLinux final.autoPatchelfHook;
+          buildInputs = prev.lib.optional isLinux final.stdenv.cc.cc.lib;
+          dontConfigure = true;
+          dontBuild = true;
+          dontStrip = true;
+          # Keep bin/zg beside lib/ so its $ORIGIN/../lib RUNPATH resolves the bundled
+          # native libraries (libzvec_c_api, libllama, libonnxruntime, libggml-*).
+          installPhase = ''
+            runHook preInstall
+            mkdir -p "$out"
+            cp -a . "$out/"
+            chmod +x "$out/bin/zg"
+            runHook postInstall
+          '';
+          meta = {
+            description = "Local-first hybrid code search with zvec (zg CLI)";
+            homepage = "https://github.com/zvec-ai/zvec-grep";
+            license = prev.lib.licenses.asl20;
+            mainProgram = "zg";
+            platforms = [
+              "aarch64-darwin"
+              "aarch64-linux"
+              "x86_64-darwin"
+              "x86_64-linux"
+            ];
+          };
+        };
+
+      zvec =
+        let
+          system = prev.stdenv.hostPlatform.system;
+          pyVersion = prev.python3.pythonVersion;
+          wheel =
+            {
+              "3.14" = {
+                x86_64-linux = {
+                  url = "https://files.pythonhosted.org/packages/8d/5a/33898445360268c206f9087701b421571a3eaeefa902e5d1178a7a25483a/zvec-0.9.0-cp314-cp314-manylinux_2_28_x86_64.whl";
+                  hash = "sha256-p3cTDa884JQ9nW/8cjVxcwgVkB42C8LdrPs3fQFlSMk=";
+                };
+                aarch64-linux = {
+                  url = "https://files.pythonhosted.org/packages/9e/d8/46f8943b2c9d49f48c0f7f3fb58377382a06b0ccffd9e2a6f71c39efb1b8/zvec-0.9.0-cp314-cp314-manylinux_2_28_aarch64.whl";
+                  hash = "sha256-Um3GS5L2p65V8s9prtPPkE7KWYY/NcnTrPt2JtSErhQ=";
+                };
+                x86_64-darwin = {
+                  url = "https://files.pythonhosted.org/packages/dc/24/7413926245a0a890a449188e54c894b808325684e8d7159cf4d287a88960/zvec-0.9.0-cp314-cp314-macosx_11_0_x86_64.whl";
+                  hash = "sha256-D5hCqH3tdKzzgZ8BiTpwI53e+V1Zxa1ZHVJlPmfDKi4=";
+                };
+                aarch64-darwin = {
+                  url = "https://files.pythonhosted.org/packages/bd/28/1ea6b95814e39a6012a9ed3d108b719f7a87693120d1ff3cff5822ce2e7d/zvec-0.9.0-cp314-cp314-macosx_11_0_arm64.whl";
+                  hash = "sha256-X3HY/zyXKhsHLSJ2UEstZ3xSIwSAA33nmWEjlyQeJZU=";
+                };
+              };
+            }
+            .${pyVersion}.${system} or (throw "zvec: no wheel for Python ${pyVersion} on ${system}");
+        in
+        prev.python3Packages.buildPythonPackage {
+          pname = "zvec";
+          version = "0.9.0";
+          format = "wheel";
+          src = prev.fetchurl { inherit (wheel) url hash; };
+          nativeBuildInputs = prev.lib.optional prev.stdenv.hostPlatform.isLinux final.autoPatchelfHook;
+          buildInputs = prev.lib.optional prev.stdenv.hostPlatform.isLinux final.stdenv.cc.cc.lib;
+          propagatedBuildInputs = [ prev.python3Packages.numpy ];
+          doCheck = false;
+          pythonImportsCheck = [ "zvec" ];
+          meta = {
+            description = "High-performance vector database engine with native C++ backend and Python bindings";
+            homepage = "https://github.com/alibaba/zvec";
+            license = prev.lib.licenses.asl20;
+            platforms = [
+              "aarch64-darwin"
+              "aarch64-linux"
+              "x86_64-darwin"
+              "x86_64-linux"
+            ];
+          };
+        };
+
       # @trailhq/trail-code is npm-only (no nixpkgs package). The container images cannot
       # run home.activation.installTrail, so dev's ~/.local/bin/trail guard would find no
       # real binary; npm install at build time fixes that, with the recursive hash pinning

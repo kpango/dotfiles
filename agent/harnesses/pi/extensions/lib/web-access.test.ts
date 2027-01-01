@@ -8,9 +8,7 @@ import * as zlib from "node:zlib";
 import { htmlToMarkdown, isBlockedHost, assertSafeFetchUrl } from "../tooling-hub";
 import {
   buildArgs,
-  buildSearchCommand,
   clearWebCacheForTest,
-  detectAstGrepBinary,
   executeWebFetch,
   executeWebSearch,
   fetchSafeTextWithRedirects,
@@ -387,53 +385,6 @@ eq(
   }
 }
 
-// 10. detectAstGrepBinary: non-ast-grep sg rejection, directory guard, PATH invalidation & negative TTL
-{
-  const origPath = process.env.PATH;
-  const origNow = Date.now;
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "ast-grep-detect-"));
-  const dirA = path.join(tmpDir, "a");
-  const dirB = path.join(tmpDir, "b");
-  const dirC = path.join(tmpDir, "c");
-  fs.mkdirSync(dirA);
-  fs.mkdirSync(dirB);
-  fs.mkdirSync(dirC);
-  try {
-    // dirA: executable directory named ast-grep + non-ast-grep sg (simulates shadow-utils /usr/bin/sg)
-    fs.mkdirSync(path.join(dirA, "ast-grep"), { mode: 0o755 });
-    const fakeNonAstSg = path.join(dirA, "sg");
-    fs.writeFileSync(fakeNonAstSg, "#!/bin/sh\necho 'sg (shadow) 4.16.0'\n", { mode: 0o755 });
-
-    process.env.PATH = dirA;
-    eq("detectAstGrepBinary rejects directory ast-grep and non-ast-grep sg", detectAstGrepBinary(), null);
-
-    // dirB: valid ast-grep binary via sg name; PATH change invalidates negative cache immediately
-    const fakeValidSg = path.join(dirB, "sg");
-    fs.writeFileSync(fakeValidSg, "#!/bin/sh\necho 'ast-grep 0.35.0'\n", { mode: 0o755 });
-    process.env.PATH = `${dirA}${path.delimiter}${dirB}`;
-    eq("detectAstGrepBinary finds valid sg when PATH changes", detectAstGrepBinary(), fakeValidSg);
-
-    // dirC: negative cache TTL (30_000 ms) holds null before expiry and re-probes after expiry
-    let fakeNow = 1_000_000;
-    Date.now = () => fakeNow;
-    process.env.PATH = dirC;
-    eq("detectAstGrepBinary caches null on empty dir", detectAstGrepBinary(), null);
-
-    const lateBin = path.join(dirC, "ast-grep");
-    fs.writeFileSync(lateBin, "#!/bin/sh\necho 'ast-grep 0.36.0'\n", { mode: 0o755 });
-    fakeNow += 29_999;
-    eq("detectAstGrepBinary keeps negative cache before 30s TTL", detectAstGrepBinary(), null);
-
-    fakeNow += 1;
-    eq("detectAstGrepBinary re-probes after 30s negative TTL", detectAstGrepBinary(), lateBin);
-  } finally {
-    Date.now = origNow;
-    if (origPath === undefined) delete process.env.PATH;
-    else process.env.PATH = origPath;
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
-}
-
 // 11. Cycle 44: IPv6 transition/zone/zero-padded & URL userinfo SSRF blocking
 for (const h of [
   "fe80::1%eth0",
@@ -708,30 +659,10 @@ for (const u of [
   }
 }
 
-// 16. Cycle 44: CLI/Sandbox/Helix/AstGrep safety & HOST_RE alignment
+// 16. Cycle 44: CLI/Sandbox/Helix safety & HOST_RE alignment
 {
   check("openHelix rejects leading '-' file", openHelix("-rf", undefined, "/tmp").success === false);
   check("openHelix rejects NUL byte file", openHelix("foo\0bar", undefined, "/tmp").success === false);
-
-  const astCmd = buildSearchCommand("ast-grep", "foo($X)", "ts", "src/");
-  const dashDashIdx = astCmd.args.indexOf("--");
-  check("buildSearchCommand places -- before targetPath", dashDashIdx !== -1 && astCmd.args[dashDashIdx + 1] === "src/");
-
-  let threwDashPath = false;
-  try {
-    buildSearchCommand("ast-grep", "foo", "ts", "--exec");
-  } catch {
-    threwDashPath = true;
-  }
-  check("buildSearchCommand rejects leading '-' targetPath", threwDashPath);
-
-  let threwDashLang = false;
-  try {
-    buildSearchCommand("ast-grep", "foo", "--bad", "src/");
-  } catch {
-    threwDashLang = true;
-  }
-  check("buildSearchCommand rejects leading '-' language", threwDashLang);
 
   check("buildArgs allows *.a.b and host:port <= 65535", !("error" in buildArgs({ command: ["echo"], allowHosts: ["*.a.b", "api.example.com:8443"] })));
   check("buildArgs rejects *.com single-label wildcard", "error" in buildArgs({ command: ["echo"], allowHosts: ["*.com"] }));

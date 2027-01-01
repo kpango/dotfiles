@@ -1,6 +1,6 @@
 # Size hack 1/3: one LLVM, no static archives. Images only; hosts never import this.
 #
-# WHY   nixpkgs' default clang/llvm (what the hosts use) is 21, while tinygo and rustc bring LLVM 23, so go/rust/dev
+# WHY   nixpkgs' default clang/llvm (what the hosts use) is 21, while rustc brings LLVM 23, so go/rust/dev
 #       held two complete LLVM closures (2.8 GiB). The lib outputs of clang and llvm also carry about 1 GiB of static
 #       archives (libclang*.a, libLLVM*.a) that only matter when linking against LLVM itself.
 # HOW   images use llvmPackages_23, and its two lib outputs are re-packaged without lib/*.a (lib/clang, the
@@ -85,15 +85,6 @@ let
         "clangWrapper"
       ];
     };
-    tinygo = {
-      drv = pkgs.tinygo;
-      deps = [
-        "llvmLib"
-        "clangLib"
-        "clang"
-        "lld"
-      ];
-    };
     # rustc links libLLVM; the wrapper refers to it, cargo to the wrapper, clippy and rustfmt to rustc and cargo
     rustcUnwrapped = {
       drv = pkgs.rustc.unwrapped;
@@ -153,7 +144,6 @@ in
     inherit (slim)
       lld
       llvm
-      tinygo
       rustc
       cargo
       clippy

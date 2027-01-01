@@ -74,7 +74,7 @@
   Do not relax it by moving a package into _common_ unless a host really uses it.
 - **D5**: Images reuse `modules/home` unchanged (evaluated with `isLinux = false`, i.e. no desktop applications / systemd user units / Wayland
   files, plus `images/home.nix`); the container-specific plumbing (users, sudo, /.dockerenv, locale, tz) lives in `images/mk-image.nix` only.
-- **D6**: Images use llvmPackages_23 (tinygo/rustc already bring it); hosts keep nixpkgs' default clang. Revisit when nixpkgs' default LLVM
+- **D6**: Images use llvmPackages_23 (rustc already brings it); hosts keep nixpkgs' default clang. Revisit when nixpkgs' default LLVM
   reaches 23. `overlays/default.nix` gained an aarch64-linux hadolint asset (hash of the upstream v2.15.1 release) for the aarch64 images.
 - **D7**: Image-only size reductions (never on hosts): static LLVM/clang archives dropped from the images' `lib` outputs with dependents rewritten,
   ripgrep-all/t-rec helpers (ffmpeg, pandoc) dropped from the wrapper PATH, selected large Go tools packed with UPX, trimmed locale archive.
@@ -89,7 +89,7 @@
   `go-tools-sync` reads the list from a store path (it is also correct in the go image now).
 - **D10**: Parity with the Dockerfiles, checked per binary by running each built image as user kpango (version/help exit 0 plus build/link/tmux/git/nix workflows).
   Fixes found that way: shellcheck, lua5.4/luac5.4 names, OpenMP and OpenBLAS headers/libs and python yaml+setuptools in base; gcc for nim (CC=gcc, the Dockerfile's
-  /usr/bin/clang is not there); usearch lib/dev outputs in vald; kubectl-krew/-lint/-fwd, docker-slim/mint, sg aliases; dockfmt; the go.tools entries nixpkgs ships under
+  /usr/bin/clang is not there); usearch lib/dev outputs in vald; kubectl-krew/-lint/-fwd, docker-slim/mint; dockfmt; the go.tools entries nixpkgs ships under
   other groups (direnv, kubecolor, duf, ...) in go; cargo-binstall in rust; pi in tools; `/etc/nix/nix.conf` in dev. `devenv-layers` also fails for a common package that
   is on no host (it belongs in an image file). Still not packaged (documented in images/README.md, nothing faked): llvm-config, nimgrep, docker-proxy on PATH, the dind helper scripts, cross gcc,
   usearch.h, npm-only AI CLIs (`@byterover/cipher`, `@google/jules`; `@trailhq/trail-code` is now the `trail-code` FOD in `overlays/default.nix`).

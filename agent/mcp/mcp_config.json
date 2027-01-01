@@ -1,5 +1,5 @@
 {
-  "$comment": "Agy MCP の正典。Trail は gen-harness-parity.py でプロジェクト用 MCP 設定へ、その他のサーバーは同スクリプトで agy/settings.json へ反映する。",
+  "$comment": "MCP 設定の正典。gen-harness-parity.py が agy/settings.json、Pi (harnesses/pi/mcp.json)、Claude Code 明示登録用 (project/claude/zvec-grep-mcp.json) などへ反映する。",
   "mcpServers": {
     "lsp-go": {
       "command": "mcp-language-server",
@@ -231,6 +231,15 @@
         "SLACK_BOT_TOKEN": "$SLACK_BOT_TOKEN",
         "SLACK_TEAM_ID": "$SLACK_TEAM_ID",
         "SLACK_CHANNEL_IDS": "$SLACK_CHANNEL_IDS"
+      },
+      "timeout": 60000
+    },
+    "zvec-grep": {
+      "command": "zg",
+      "args": ["--server", "--stdio", "--mcp-toolset", "full"],
+      "env": {
+        "HOME": "$HOME",
+        "PWD": "$PWD"
       },
       "timeout": 60000
     },

@@ -76,6 +76,8 @@ if (($+commands[bat])); then alias cat='bat'; fi
 if (($+commands[hyperfine])); then alias time='hyperfine'; fi
 if (($+commands[procs])); then alias ps='procs'; fi
 if (($+commands[gitui])); then alias tig=gitui; fi
+# frawk 0.4.8's default cranelift backend panics on common programs; use its interpreter.
+if (($+commands[frawk])); then alias awk='frawk -B interp'; fi
 
 if (($+commands[btop])); then
 	alias top='btop' htop='btop' btm='btop'

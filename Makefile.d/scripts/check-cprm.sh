@@ -36,6 +36,7 @@ nix/images/mk-image.nix	cp \$\{pkgs\.writeText "(nix\.conf|registry\.json)"
 nix/images/mk-image.nix	^[[:space:]]*rm \$d$
 nix/images/mk-image.nix	cp -r --no-preserve=mode "\$t"/\. \$d/
 nix/images/mk-image.nix	rm -f etc/passwd etc/group
+nix/overlays/default.nix	cp -a \. "\$out/"
 nix/images/size/llvm.nix	cp -a \$\{drv\} \$out
 nix/images/size/upx.nix	cp -a \$\{drv\} \$out
 nix/images/size/wrappers.nix	cp -a \$\{drv\} \$out

@@ -234,8 +234,8 @@
       }
     },
     {
-      "name": "agy/mcp_config.json",
-      "canonical": "agent/harnesses/agy/mcp_config.json",
+      "name": "mcp/mcp_config.json",
+      "canonical": "agent/mcp/mcp_config.json",
       "targets": {
         "agy": { "path": "$HOME/.agy/mcp_config.json", "mode": "live-symlink" },
         "gemini": {

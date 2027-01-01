@@ -171,147 +171,87 @@ export function openHelix(
   }
 }
 
-export interface AstGrepMatch {
-  file: string;
-  line: number;
-  column: number;
-  text: string;
+export const ZVEC_GREP_MODES = ["hybrid", "exact", "rg", "callers", "callees", "index", "status"] as const;
+export type ZvecGrepMode = (typeof ZVEC_GREP_MODES)[number];
+
+export interface ZvecGrepParams {
+  query?: string;
+  mode?: ZvecGrepMode;
+  path?: string;
 }
 
-const AST_GREP_VERSION_RE = /^ast-grep\b/i;
-const AST_GREP_NEGATIVE_TTL_MS = 30_000;
-const AST_GREP_TIMEOUT_MS = 30_000;
+const ZVEC_GREP_TIMEOUT_MS = 180_000;
 
-let cachedAstGrepPathKey: string | undefined;
-let cachedAstGrepBin: string | null = null;
-let cachedAstGrepNegativeAt = 0;
-
-export function detectAstGrepBinary(): string | null {
-  const pathKey = process.env.PATH ?? "";
-  if (cachedAstGrepPathKey === pathKey) {
-    if (cachedAstGrepBin !== null) return cachedAstGrepBin;
-    if (Date.now() - cachedAstGrepNegativeAt < AST_GREP_NEGATIVE_TTL_MS) return null;
+export function buildZvecGrepArgs(p: ZvecGrepParams): string[] {
+  const mode = p.mode ?? "hybrid";
+  if (!(ZVEC_GREP_MODES as readonly string[]).includes(mode)) {
+    throw new Error(`zvec-grep mode must be one of ${ZVEC_GREP_MODES.join(", ")}`);
   }
-  const pathDirs = pathKey.split(path.delimiter).filter(Boolean);
-  let found: string | null = null;
-  for (const bin of ["ast-grep", "sg"]) {
-    for (const dir of pathDirs) {
-      if (!path.isAbsolute(dir)) continue;
-      const candidate = path.join(dir, bin);
-      try {
-        fs.accessSync(candidate, fs.constants.X_OK);
-        if (!fs.statSync(candidate).isFile()) continue;
-        const res = lazySpawnSync()(candidate, ["--version"], {
-          encoding: "utf-8",
-          stdio: ["ignore", "pipe", "pipe"],
-          timeout: 2000,
-        });
-        if (res.status === 0 && !res.error && AST_GREP_VERSION_RE.test((res.stdout || "").trim())) {
-          found = candidate;
-          break;
-        }
-      } catch {
-        // continue
-      }
-    }
-    if (found) break;
+  const query = p.query ?? "";
+  if (query.includes("\0")) throw new Error("zvec-grep query must not contain NUL bytes");
+  if ((p.path ?? "").includes("\0")) throw new Error("zvec-grep path must not contain NUL bytes");
+  const targetPath = p.path ?? "";
+  if (targetPath.startsWith("-")) throw new Error("zvec-grep path must not start with '-'");
+  if (mode === "index") return ["--index"];
+  if (mode === "status") return ["--status"];
+  if (!query.trim()) throw new Error(`zvec-grep mode '${mode}' requires a non-empty query`);
+  if ((mode === "callers" || mode === "callees") && query.startsWith("-")) {
+    throw new Error(`zvec-grep mode '${mode}' query must not start with '-'`);
   }
-  cachedAstGrepPathKey = pathKey;
-  cachedAstGrepBin = found;
-  cachedAstGrepNegativeAt = found === null ? Date.now() : 0;
-  return found;
-}
-
-export function buildSearchCommand(
-  bin: string,
-  pattern: string,
-  language?: string,
-  targetPath?: string,
-): { cmd: string; args: string[] } {
-  if (pattern.includes("\0")) {
-    throw new Error("ast-grep pattern must not contain NUL bytes");
-  }
-  if (language !== undefined && language !== "" && (language.includes("\0") || language.startsWith("-"))) {
-    throw new Error("ast-grep language must not start with '-' or contain NUL bytes");
-  }
-  if (targetPath !== undefined && targetPath !== "" && (targetPath.includes("\0") || targetPath.startsWith("-"))) {
-    throw new Error("ast-grep targetPath must not start with '-' or contain NUL bytes");
-  }
-  const args = ["run", "--pattern", pattern, "--json"];
-  if (language) args.push("--lang", language);
-  if (targetPath) args.push("--", targetPath);
-  return { cmd: bin, args };
-}
-
-export function parseAstGrepJson(output: string): AstGrepMatch[] {
-  if (!output || !output.trim()) return [];
-  try {
-    const raw = JSON.parse(output);
-    if (!Array.isArray(raw)) return [];
-    return raw.map((item: any) => ({
-      file: item.file || item.path || "",
-      line: item.range?.start?.line ?? item.lines?.start ?? 1,
-      column: item.range?.start?.column ?? 1,
-      text: item.text || item.lines || "",
-    }));
-  } catch {
-    return [];
+  const base = ["--preview", "short", "--color", "never", "--limit", "7"];
+  switch (mode) {
+    case "hybrid":
+      return [...base, `--hybrid=${query}`];
+    case "exact":
+      return [...base, `--fts=${query}`];
+    case "rg":
+      return ["--rg", "--color", "never", "-F", "--", query, ...(targetPath ? [targetPath] : [])];
+    case "callers":
+      return [...base, "--callers", query];
+    case "callees":
+      return [...base, "--callees", query];
   }
 }
 
-export function runAstSearch(
-  pattern: string,
-  cwd: string,
-  language?: string,
-  targetPath?: string,
-): { success: boolean; matches: AstGrepMatch[]; message: string } {
-  const bin = detectAstGrepBinary();
-  if (!bin) {
-    return {
-      success: false,
-      matches: [],
-      message: "ast-grep (sg) is not installed. Install via `paru -S ast-grep-bin` or `cargo install ast-grep --locked`.",
-    };
+export async function executeZvecGrep(p: ZvecGrepParams, cwd: string, signal?: AbortSignal) {
+  const mode = p.mode ?? "hybrid";
+  if (signal?.aborted) {
+    return { content: [{ type: "text" as const, text: "zvec-grep aborted." }], details: { success: false, mode } };
   }
-
-  let cmd: string;
   let args: string[];
   try {
-    ({ cmd, args } = buildSearchCommand(bin, pattern, language, targetPath));
+    args = buildZvecGrepArgs(p);
   } catch (e: any) {
-    return { success: false, matches: [], message: `Invalid search parameters: ${e.message}` };
+    return { content: [{ type: "text" as const, text: `Invalid zvec-grep parameters: ${e.message}` }], details: { success: false, mode } };
   }
-  if (targetPath !== undefined && targetPath !== "") {
-    const absTarget = path.isAbsolute(targetPath) ? targetPath : path.resolve(cwd, targetPath);
-    const targetCheck = assertRegularFileNoFollow(absTarget, { allowDir: true });
-    if (targetCheck.ok === false) {
-      return { success: false, matches: [], message: `Invalid targetPath: ${targetCheck.reason}` };
-    }
+  const res = await spawnAsyncBounded("zg", args, {
+    cwd,
+    env: scrubSandboxEnv(process.env),
+    timeoutMs: ZVEC_GREP_TIMEOUT_MS,
+    signal,
+  });
+  if (res.wasAborted) {
+    return { content: [{ type: "text" as const, text: "zvec-grep aborted." }], details: { success: false, mode } };
   }
-  try {
-    const res = lazySpawnSync()(cmd, args, {
-      cwd,
-      encoding: "utf-8",
-      timeout: AST_GREP_TIMEOUT_MS,
-      maxBuffer: 10 * 1024 * 1024,
-      env: scrubSandboxEnv(process.env),
-    });
-    if (res.error) {
-      const timedOut = (res.error as NodeJS.ErrnoException).code === "ETIMEDOUT";
-      return {
-        success: false,
-        matches: [],
-        message: timedOut ? `ast-grep timed out after ${AST_GREP_TIMEOUT_MS / 1000}s` : `Execution failed: ${res.error.message}`,
-      };
-    }
-    if (res.status !== 0 && res.stderr && !res.stdout) {
-      return { success: false, matches: [], message: `ast-grep error: ${res.stderr.trim()}` };
-    }
-    const matches = parseAstGrepJson(res.stdout || "");
-    return { success: true, matches, message: `Found ${matches.length} structural matches for pattern: ${pattern}` };
-  } catch (e: any) {
-    return { success: false, matches: [], message: `Execution failed: ${e.message}` };
+  if (res.timedOut) {
+    return { content: [{ type: "text" as const, text: `zvec-grep timed out after ${ZVEC_GREP_TIMEOUT_MS / 1000}s` }], details: { success: false, mode } };
   }
+  if (res.error) {
+    const hint = (res.error as NodeJS.ErrnoException).code === "ENOENT"
+      ? "zvec-grep (zg) is not installed; add zvec-grep to PATH or run through Nix."
+      : `zvec-grep failed to execute: ${res.error.message}`;
+    return { content: [{ type: "text" as const, text: hint }], details: { success: false, mode } };
+  }
+  const stdout = (res.stdout || "").trim();
+  const stderr = (res.stderr || "").trim();
+  if (res.status !== 0 && !stdout) {
+    return { content: [{ type: "text" as const, text: `zvec-grep error: ${stderr || `exit ${res.status}`}` }], details: { success: false, mode } };
+  }
+  const output = [stdout, stderr && res.status === 0 ? stderr : ""].filter(Boolean).join("\n");
+  return {
+    content: [{ type: "text" as const, text: clip(output || "(no output)") }],
+    details: { success: res.status === 0, mode },
+  };
 }
 
 export const BACKENDS = ["auto", "gondolin", "pa-sandbox"] as const;
@@ -653,60 +593,6 @@ async function spawnAsyncBounded(
       finish(code);
     });
   });
-}
-
-export async function runAstSearchAsync(
-  pattern: string,
-  cwd: string,
-  language?: string,
-  targetPath?: string,
-  signal?: AbortSignal,
-): Promise<{ success: boolean; matches: AstGrepMatch[]; message: string }> {
-  if (signal?.aborted) {
-    return { success: false, matches: [], message: "ast-grep search aborted." };
-  }
-  const bin = detectAstGrepBinary();
-  if (!bin) {
-    return {
-      success: false,
-      matches: [],
-      message: "ast-grep (sg) is not installed. Install via `paru -S ast-grep-bin` or `cargo install ast-grep --locked`.",
-    };
-  }
-  let cmd: string;
-  let args: string[];
-  try {
-    ({ cmd, args } = buildSearchCommand(bin, pattern, language, targetPath));
-  } catch (e: any) {
-    return { success: false, matches: [], message: `Invalid search parameters: ${e.message}` };
-  }
-  if (targetPath !== undefined && targetPath !== "") {
-    const absTarget = path.isAbsolute(targetPath) ? targetPath : path.resolve(cwd, targetPath);
-    const targetCheck = assertRegularFileNoFollow(absTarget, { allowDir: true });
-    if (targetCheck.ok === false) {
-      return { success: false, matches: [], message: `Invalid targetPath: ${targetCheck.reason}` };
-    }
-  }
-  const res = await spawnAsyncBounded(cmd, args, {
-    cwd,
-    env: scrubSandboxEnv(process.env),
-    timeoutMs: AST_GREP_TIMEOUT_MS,
-    signal,
-  });
-  if (res.wasAborted) {
-    return { success: false, matches: [], message: "ast-grep search aborted." };
-  }
-  if (res.timedOut) {
-    return { success: false, matches: [], message: `ast-grep timed out after ${AST_GREP_TIMEOUT_MS / 1000}s` };
-  }
-  if (res.error) {
-    return { success: false, matches: [], message: `Execution failed: ${res.error.message}` };
-  }
-  if (res.status !== 0 && res.stderr && !res.stdout) {
-    return { success: false, matches: [], message: `ast-grep error: ${res.stderr.trim()}` };
-  }
-  const matches = parseAstGrepJson(res.stdout || "");
-  return { success: true, matches, message: `Found ${matches.length} structural matches for pattern: ${pattern}` };
 }
 
 export function resolveScriptPath(env: NodeJS.ProcessEnv = process.env): string {
@@ -1861,24 +1747,6 @@ export async function handleHxCommand(args: string | undefined, ctx: any): Promi
   const line = parts[1] ? parseInt(parts[1], 10) : undefined;
   const res = openHelix(parts[0], line, ctx.cwd);
   ctx.ui.notify(res.message, res.success ? "info" : "error");
-}
-
-export async function executeAstGrepSearch(
-  p: { pattern: string; language?: string; path?: string },
-  cwd: string,
-  signal?: AbortSignal,
-) {
-  const result = await runAstSearchAsync(p.pattern, cwd, p.language, p.path, signal);
-  if (!result.success) {
-    return { content: [{ type: "text" as const, text: result.message }], details: { success: false, count: 0 } };
-  }
-
-  let text = `${result.message}\n\n`;
-  for (const m of result.matches.slice(0, 25)) {
-    text += `${m.file}:${m.line}:${m.column}\n\`\`\`\n${m.text.trim()}\n\`\`\`\n\n`;
-  }
-  if (result.matches.length > 25) text += `\n... ${result.matches.length - 25} more matches truncated.`;
-  return { content: [{ type: "text" as const, text: text.trim() }], details: { success: true, count: result.matches.length } };
 }
 
 export async function executeQuestionnaire(

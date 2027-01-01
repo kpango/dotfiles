@@ -261,7 +261,7 @@ agent/RTK.md .agy/RTK.md
 agent/harnesses/agy/settings.json .agy/settings.json
 agent/harnesses/agy/policies/policy.toml .agy/policies/rules.toml
 agent/harnesses/agy/policies/policy.toml .agy/policies/policy.toml
-agent/harnesses/agy/mcp_config.json .agy/mcp_config.json
+agent/mcp/mcp_config.json .agy/mcp_config.json
 agent/harnesses/agy/model-routing.json .agy/model-routing.json
 agent/harnesses/agy/AGENTS.md .gemini/AGENTS.md
 agent/harnesses/agy/AGENTS.md .gemini/GEMINI.md
@@ -272,7 +272,7 @@ agent/RTK.md .gemini/RTK.md
 agent/harnesses/agy/settings.json .gemini/settings.json
 agent/harnesses/agy/policies/policy.toml .gemini/policies/rules.toml
 agent/harnesses/agy/policies/policy.toml .gemini/policies/policy.toml
-agent/harnesses/agy/mcp_config.json .gemini/config/mcp_config.json
+agent/mcp/mcp_config.json .gemini/config/mcp_config.json
 agent/harnesses/agy/hooks/hooks.json .gemini/config/hooks.json
 agent/harnesses/agy/hooks/hooks.json .gemini/antigravity-cli/hooks.json
 agent/harnesses/agy/model-routing.json .gemini/model-routing.json
@@ -926,9 +926,9 @@ agy/docker/install:
 	install -m 600 -o "$(USER_ID)" -g "$(GROUP_ID)" \
 		"$(ROOTDIR)/agent/harnesses/agy/settings.json" "$(HOME)/.gemini/antigravity-cli/settings.json"
 	install -m 600 -o "$(USER_ID)" -g "$(GROUP_ID)" \
-		"$(ROOTDIR)/agent/harnesses/agy/mcp_config.json" "$(HOME)/.agy/mcp_config.json"
+		"$(ROOTDIR)/agent/mcp/mcp_config.json" "$(HOME)/.agy/mcp_config.json"
 	install -m 600 -o "$(USER_ID)" -g "$(GROUP_ID)" \
-		"$(ROOTDIR)/agent/harnesses/agy/mcp_config.json" "$(HOME)/.gemini/config/mcp_config.json"
+		"$(ROOTDIR)/agent/mcp/mcp_config.json" "$(HOME)/.gemini/config/mcp_config.json"
 	install -m 644 -o "$(USER_ID)" -g "$(GROUP_ID)" \
 		"$(ROOTDIR)/agent/harnesses/agy/model-routing.json" "$(HOME)/.agy/model-routing.json"
 	install -m 644 -o "$(USER_ID)" -g "$(GROUP_ID)" \

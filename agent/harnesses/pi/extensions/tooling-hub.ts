@@ -1,21 +1,21 @@
 /**
  * Tooling Hub for Pi Coding Agent
  *
- * Consolidates 9 zero-event CLI bridge, developer ergonomics, editor, AST search,
+ * Consolidates 9 zero-event CLI bridge, developer ergonomics, editor, semantic code search,
  * sandbox, questionnaire, and web access extensions into a single module.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import type {
-  AstGrepMatch,
   HermesProfile,
   SandboxBackend,
   SandboxRunParams,
   SearchResult,
+  ZvecGrepParams,
 } from "./lib/tooling-hub-exec";
 
-export type { AstGrepMatch, HermesProfile, SandboxBackend, SandboxRunParams, SearchResult };
+export type { HermesProfile, SandboxBackend, SandboxRunParams, SearchResult, ZvecGrepParams };
 
 type ExecMod = typeof import("./lib/tooling-hub-exec");
 type TuiMod = typeof import("@earendil-works/pi-tui");
@@ -46,10 +46,7 @@ export const buildHermesArgs: ExecMod["buildHermesArgs"] = (p) => requireExec().
 export const isTmuxActive: ExecMod["isTmuxActive"] = () => requireExec().isTmuxActive();
 export const buildHelixCommand: ExecMod["buildHelixCommand"] = (f, l, t, s) => requireExec().buildHelixCommand(f, l, t, s);
 export const openHelix: ExecMod["openHelix"] = (f, l, c, s) => requireExec().openHelix(f, l, c, s);
-export const detectAstGrepBinary: ExecMod["detectAstGrepBinary"] = () => requireExec().detectAstGrepBinary();
-export const buildSearchCommand: ExecMod["buildSearchCommand"] = (b, p, l, t) => requireExec().buildSearchCommand(b, p, l, t);
-export const parseAstGrepJson: ExecMod["parseAstGrepJson"] = (o) => requireExec().parseAstGrepJson(o);
-export const runAstSearch: ExecMod["runAstSearch"] = (p, c, l, t) => requireExec().runAstSearch(p, c, l, t);
+export const buildZvecGrepArgs: ExecMod["buildZvecGrepArgs"] = (p) => requireExec().buildZvecGrepArgs(p);
 export const resolveScriptPath: ExecMod["resolveScriptPath"] = (e) => requireExec().resolveScriptPath(e);
 export const buildArgs: ExecMod["buildArgs"] = (p) => requireExec().buildArgs(p);
 export const runSandbox: ExecMod["runSandbox"] = (p, c, e) => requireExec().runSandbox(p, c, e);
@@ -193,21 +190,21 @@ export function registerHelixBridge(pi: ExtensionAPI) {
   });
 }
 
-const AstGrepParams = Type.Object({
-  language: Type.Optional(Type.String({ description: "Lang" })),
+const ZvecGrepParamsSchema = Type.Object({
+  mode: Type.Optional(stringEnum(["hybrid", "exact", "rg", "callers", "callees", "index", "status"], { description: "Mode" })),
   path: Type.Optional(Type.String({ description: "Path" })),
-  pattern: Type.String({ description: "Pattern" }),
+  query: Type.Optional(Type.String({ description: "Query" })),
 });
 
-export function registerAstGrep(pi: ExtensionAPI) {
+export function registerZvecGrep(pi: ExtensionAPI) {
   pi.registerTool({
-    name: "ast_grep_search",
+    name: "zvec_grep",
     exposure: "deferred",
-    label: "AST Grep Search",
-    description: "AST search via ast-grep.",
-    parameters: AstGrepParams,
-    async execute(_id, params, _signal, _onUpdate, ctx) {
-      return (await loadExec()).executeAstGrepSearch(params as { pattern: string; language?: string; path?: string }, ctx.cwd);
+    label: "Zvec Grep",
+    description: "Semantic/exact/rg search via zvec-grep (zg).",
+    parameters: ZvecGrepParamsSchema,
+    async execute(_id, params, signal, _onUpdate, ctx) {
+      return (await loadExec()).executeZvecGrep(params as ZvecGrepParams, ctx.cwd, signal);
     },
   });
 }
@@ -293,7 +290,7 @@ export default function (pi: ExtensionAPI) {
   registerBridgeHermes(pi);
   registerDeveloperErgonomics(pi);
   registerHelixBridge(pi);
-  registerAstGrep(pi);
+  registerZvecGrep(pi);
   registerSandboxRun(pi);
   registerQuestionnaire(pi);
   registerWebAccess(pi);

@@ -30,11 +30,6 @@ let
       ln -s ${pkgs.rustPlatform.rustLibSrc} $out/lib/rustlib/src/rust
     '';
   };
-  # ast-grep's second binary name, which rust.Dockerfile's cargo-binstall created
-  sgAlias = pkgs.runCommand "sg-alias" { } ''
-    mkdir -p $out/bin
-    ln -s ${lib.head (size.apply [ pkgs.ast-grep ])}/bin/ast-grep $out/bin/sg
-  '';
 in
 {
   packages =
@@ -47,16 +42,8 @@ in
       bandwhich
       bottom
       broot
-      cargo-binutils
-      cargo-bloat
-      cargo-edit
-      cargo-expand
-      cargo-machete
       cargo-show-asm
-      cargo-watch
-      deno
       eza
-      nushell
       prek
       shellharden
       tokei
@@ -66,8 +53,7 @@ in
       helix
       cargo-binstall
     ])
-    ++ co.atuin
-    ++ [ sgAlias ];
+    ++ co.atuin;
 
   extraCommands = ''
     mkdir -p usr/local/lib/rust/cargo/bin usr/local/lib/rust/rustup

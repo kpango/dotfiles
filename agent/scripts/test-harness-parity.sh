@@ -18,11 +18,16 @@ opencode_trail = load('opencode.json')['mcp']['trail']
 assert opencode_trail['type'] == 'local'
 assert opencode_trail['command'] == ['trail', 'mcp']
 assert isinstance(opencode_trail['enabled'], bool), 'OpenCode Trail enabled must be a boolean'
-agy = load('agent/harnesses/agy/mcp_config.json')['mcpServers']
+agy = load('agent/mcp/mcp_config.json')['mcpServers']
 assert agy.pop('trail') == stdio
 assert load('agent/harnesses/agy/settings.json')['mcpServers'] == agy
 pi_trail = load('agent/harnesses/pi/mcp.json')['mcpServers']['trail']
 assert pi_trail['command'] == stdio['command'] and pi_trail['args'] == stdio['args']
+zvec = {'command': 'zg', 'args': ['--server', '--stdio', '--mcp-toolset', 'full']}
+assert agy['zvec-grep']['command'] == zvec['command'] and agy['zvec-grep']['args'] == zvec['args']
+pi_zvec = load('agent/harnesses/pi/mcp.json')['mcpServers']['zvec-grep']
+assert pi_zvec['command'] == zvec['command'] and pi_zvec['args'] == zvec['args']
+assert load('agent/project/claude/zvec-grep-mcp.json') == {'type': 'stdio', **zvec}
 
 manifest = load('agent/sync-manifest.json')['entries']
 links = {(entry.get('canonical'), target['path']) for entry in manifest
@@ -30,8 +35,8 @@ links = {(entry.get('canonical'), target['path']) for entry in manifest
 assert {
     ('agent/harnesses/agy/settings.json', '$HOME/.agy/settings.json'),
     ('agent/harnesses/agy/settings.json', '$HOME/.gemini/settings.json'),
-    ('agent/harnesses/agy/mcp_config.json', '$HOME/.agy/mcp_config.json'),
-    ('agent/harnesses/agy/mcp_config.json', '$HOME/.gemini/config/mcp_config.json'),
+    ('agent/mcp/mcp_config.json', '$HOME/.agy/mcp_config.json'),
+    ('agent/mcp/mcp_config.json', '$HOME/.gemini/config/mcp_config.json'),
     ('agent/harnesses/pi/mcp.json', '$HOME/.pi/agent/mcp.json'),
 }.issubset(links), 'Agy/Pi sync manifest does not cover deployed settings and MCP links'
 PY
@@ -42,8 +47,8 @@ fixture=$(mktemp -d)
 trap 'rm -r -f -- "$fixture"' EXIT
 fixture_files=(
     agent/scripts/gen-harness-parity.py
-    agent/project/claude/settings.json agent/project/claude/trail-mcp.json
-    agent/harnesses/agy/mcp_config.json agent/harnesses/agy/settings.json
+    agent/project/claude/settings.json agent/project/claude/trail-mcp.json agent/project/claude/zvec-grep-mcp.json
+    agent/mcp/mcp_config.json agent/harnesses/agy/settings.json
     agent/harnesses/pi/mcp.json
     .claude/settings.json .gemini/settings.json opencode.json
 )
@@ -165,7 +170,7 @@ PY
 import json
 from pathlib import Path
 
-path = Path('agent/harnesses/agy/mcp_config.json')
+path = Path('agent/mcp/mcp_config.json')
 config = json.loads(path.read_text())
 config['mcpServers']['trail']['command'] = 'unexpected-command'
 path.write_text(json.dumps(config))
@@ -183,7 +188,7 @@ mkdir -p -- "$cases"
 snapshot() { (cd "$1" && find . \( -type f -o -type l \) -print | LC_ALL=C sort); }
 
 # (a) symlinked inputs are rejected with no output or temp-file changes.
-for input in agent/harnesses/agy/mcp_config.json agent/project/claude/settings.json; do
+for input in agent/mcp/mcp_config.json agent/project/claude/settings.json; do
     dir=$cases/input-$(basename "$input")
     copy_fixture "$dir"
     (
@@ -259,10 +264,10 @@ copy_fixture "$dir"
         assert_no_stray_tmp
     done
     rm -- before-opencode.json
-    printf '%s\n' '{"mcpServers":{"trail":{"command":"trail","args":["mcp"]},"trail":{"command":"trail","args":["mcp"]}}}' >agent/harnesses/agy/mcp_config.json
+    printf '%s\n' '{"mcpServers":{"trail":{"command":"trail","args":["mcp"]},"trail":{"command":"trail","args":["mcp"]}}}' >agent/mcp/mcp_config.json
     for mode in --check --write; do
         if python3 -I agent/scripts/gen-harness-parity.py "$mode" >err.log 2>&1; then
-            echo "duplicate JSON key in agy/mcp_config.json must be rejected in $mode" >&2
+            echo "duplicate JSON key in agent/mcp/mcp_config.json must be rejected in $mode" >&2
             exit 1
         fi
         grep -F 'duplicate JSON key' err.log
@@ -355,26 +360,26 @@ PY
     mv -- orig-gemini.json .gemini/settings.json
     rm -- bad-gemini.json
 
-    # non-list args in canonical agy/mcp_config.json
-    cp -- agent/harnesses/agy/mcp_config.json orig-agy.json
+    # non-list args in canonical agent/mcp/mcp_config.json
+    cp -- agent/mcp/mcp_config.json orig-agy.json
     python3 -I - <<'PY'
 import json
 from pathlib import Path
-p = Path('agent/harnesses/agy/mcp_config.json')
+p = Path('agent/mcp/mcp_config.json')
 data = json.loads(p.read_text())
 data['mcpServers']['trail']['args'] = 'mcp'
 p.write_text(json.dumps(data))
 PY
     for mode in --check --write; do
         if python3 -I agent/scripts/gen-harness-parity.py "$mode" >err.log 2>&1; then
-            echo "non-list args in agy/mcp_config.json must be rejected in $mode" >&2
+            echo "non-list args in agent/mcp/mcp_config.json must be rejected in $mode" >&2
             exit 1
         fi
-        grep -F 'args in agent/harnesses/agy/mcp_config.json must be a list of strings' err.log
+        grep -F 'args in agent/mcp/mcp_config.json must be a list of strings' err.log
         rm -- err.log
         assert_no_stray_tmp
     done
-    mv -- orig-agy.json agent/harnesses/agy/mcp_config.json
+    mv -- orig-agy.json agent/mcp/mcp_config.json
 )
 
 # (g) UTF-8 non-ASCII preservation across --write and --check (no \uXXXX escaping)

@@ -25,7 +25,6 @@ let
 
   tools = with pkgs; [
     delve
-    dbmate
     evans
     efm-langserver
     errcheck
@@ -38,7 +37,6 @@ let
     gotags
     gotests
     gotestfmt
-    gotools
     govulncheck
     gowrap
     goimports-reviser
@@ -47,22 +45,13 @@ let
     ghz
     hugo
     iferr
-    impl
     kind
     kubeconform
     mcp-language-server
     pinact
     protoc-gen-connect-go
-    pulumi
-    reftools
-    scion
-    tinygo
     tparse
-    vegeta
-    witr
     yamlfmt
-    entire
-    gotip
   ];
 in
 {

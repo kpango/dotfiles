@@ -15,14 +15,10 @@
     ++ c.lspFormat
     ++ c.proto
     ++ (with pkgs; [
-      github-copilot-cli
-      markdownlint-cli
       mbake
       beautysh
-      node-gyp
-      opencode
-      qwen-code
       trail-code
+      zvec-grep
     ])
     ++ co.pi
     ++ defs.vald.packages;

@@ -58,10 +58,10 @@ ATX_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 MARKER_RE = re.compile(r"<!--\s*([a-zA-Z0-9_-]+):(start|end)\s*-->")
 
 EXPECTED_MCP_ORDER_DIGESTS = {
-    "agent/harnesses/agy/mcp_config.json": "38aba6c362f0",
-    "agent/harnesses/agy/settings.json": "cfe01809d102",
+    "agent/mcp/mcp_config.json": "c12aabe05f9e",
+    "agent/harnesses/agy/settings.json": "ae6dade6e469",
     "agent/harnesses/claude/settings.json": "a849ff11c231",
-    "agent/harnesses/pi/mcp.json": "0e47924952fb",
+    "agent/harnesses/pi/mcp.json": "6eaef22c4b0b",
 }
 
 
@@ -475,7 +475,7 @@ def find_bad_env_headers(obj: object, path: str = "") -> str | None:
 
 json_paths = sorted(
     set(
-        glob.glob(os.path.join(root, "agent/harnesses/*/mcp*.json"))
+        glob.glob(os.path.join(root, "agent/harnesses/*/mcp*.json")) + glob.glob(os.path.join(root, "agent/mcp/*.json"))
         + glob.glob(os.path.join(root, "agent/harnesses/*/settings*.json"))
         + glob.glob(os.path.join(root, "agent/project/claude/settings*.json"))
     )
@@ -535,7 +535,7 @@ else:
         if expected_rel not in seen_json_rels:
             fail_msg(f"Harness JSON {expected_rel}: expected config file not found")
 
-    agy_mcp_rel = "agent/harnesses/agy/mcp_config.json"
+    agy_mcp_rel = "agent/mcp/mcp_config.json"
     agy_set_rel = "agent/harnesses/agy/settings.json"
     if agy_mcp_rel in mcp_keys_by_rel and agy_set_rel in mcp_keys_by_rel:
         expected_agy_settings_keys = [k for k in mcp_keys_by_rel[agy_mcp_rel] if k != "trail"]

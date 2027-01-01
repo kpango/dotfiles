@@ -36,7 +36,7 @@ if (($+commands[nmcli])); then
 
 			# nmcli -t escapes ':' and '\\' in SSIDs; split the first unescaped colon
 			# and unescape before comparing so colons in SSIDs still match exactly.
-			SECURITY=$(nmcli -t -f SSID,SECURITY dev wifi | SSID="$SSID" awk '
+			SECURITY=$(nmcli -t -f SSID,SECURITY dev wifi | SSID="$SSID" command awk '
 function unesc(s,   out, i, c) {
 	for (i = 1; i <= length(s); i++) {
 		c = substr(s, i, 1)
@@ -53,8 +53,8 @@ function unesc(s,   out, i, c) {
 		if (c == ":") break
 		i++
 	}
-	if (i <= length($0) && unesc(substr($0, 1, i - 1)) == ENVIRON["SSID"]) {
-		print substr($0, i + 1)
+	if (i <= length($0) && unesc(substr($0, 1, i-1)) == ENVIRON["SSID"]) {
+		print substr($0, i+1)
 		exit
 	}
 }')

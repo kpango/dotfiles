@@ -2,5 +2,5 @@
 { pkgs, core }:
 
 {
-  packages = core.shell ++ [ pkgs.dart ];
+  packages = core.shell;
 }

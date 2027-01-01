@@ -9,7 +9,6 @@ with pkgs;
     ccache
     fastfetch
     golangci-lint-langserver
-    graphviz
     lsof
     neovim
     nmap
@@ -19,7 +18,6 @@ with pkgs;
     taplo
     tmux-xpanes
     typos
-    unrar
     vscode-langservers-extracted
     wakeonlan
     whois
@@ -62,8 +60,6 @@ with pkgs;
   # modules/nixos/core/system.nix
   nixosSystem = [
     acpi
-    autoconf
-    automake
     binutils
     cryptsetup
     dmidecode
@@ -90,7 +86,6 @@ with pkgs;
     ethtool # Arch systemd/tailscale-gro.service
     mdadm
     nvme-cli
-    parted
     smartmontools
     sysfsutils
     xdg-utils

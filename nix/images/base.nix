@@ -17,17 +17,9 @@ with pkgs;
     ++ core.cc
     ++ [ (lib.setPrio 30 gfortran) ] # same cc/gcc/c++ symlinks as gcc and clang: lowest priority
     ++ [
-      uv
       xclip
       universal-ctags
-      luarocks
       shellcheck
-      # Debian's lua5.4 package; luajit (c.lua) owns bin/lua
-      (runCommand "lua5.4-aliases" { } ''
-        mkdir -p $out/bin
-        ln -s ${lua5_4}/bin/lua $out/bin/lua5.4
-        ln -s ${lua5_4}/bin/luac $out/bin/luac5.4
-      '')
       openblas # libopenblas.so (the -dev output below has the headers)
     ]
     # the -dev packages of the apt list; headers are kept because the vald builds need them
@@ -38,9 +30,6 @@ with pkgs;
       (lib.getDev fp16)
       (lib.getDev ncurses)
       (lib.getDev openssl)
-      (lib.getDev libtool)
-      (lib.getDev libx11)
-      (lib.getDev libxcb)
       llvmPackages_23.openmp
       (lib.getDev llvmPackages_23.openmp)
     ]
@@ -53,6 +42,7 @@ with pkgs;
       (python3.withPackages (ps: [
         ps.pyyaml
         ps.setuptools
+        zvec
       ]))
       python3Packages.pip
     ]

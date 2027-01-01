@@ -55,7 +55,6 @@
     go = [
       buf
       go
-      go-task
       go-tools # staticcheck
       gofumpt
       golangci-lint
@@ -67,17 +66,13 @@
     # rustup owns the toolchain; the rest are nixpkgs binaries (rust.Dockerfile cargo-binstalled them).
     rust = [
       rustup
-      ast-grep
       erdtree
       frawk
       gping
-      hx-lsp
-      lsp-ai
       ripgrep-all
       sad
       sd
       t-rec
-      typos-lsp
       zoxide
     ];
 
@@ -99,10 +94,14 @@
       sheldon
       stylua
       zsh-patina
+      zvec-grep
     ];
 
     python = [
-      (python3.withPackages (ps: [ ps.pyyaml ])) # agent/ scripts and hooks import yaml
+      (python3.withPackages (ps: [
+        ps.pyyaml # agent/ scripts and hooks import yaml
+        zvec
+      ]))
       python3Packages.pip
     ];
 
@@ -114,7 +113,6 @@
     lspFormat = [
       actionlint
       bash-language-server
-      dockerfile-language-server
       hadolint
       prettier
       pyright
@@ -148,10 +146,8 @@
       stern
     ];
 
-    # kubectl's GKE credential helper
-    cloud = [
-      (google-cloud-sdk.withExtraComponents [ google-cloud-sdk.components.gke-gcloud-auth-plugin ])
-    ];
+    # kubectl's GKE credential helper (removed; keep key for image args)
+    cloud = [ ];
 
     docker = [
       docker-buildx

@@ -140,10 +140,10 @@ let
   splitLayers =
     buildPkgs.runCommand "split-layers.py" { nativeBuildInputs = [ buildPkgs.python3 ]; }
       ''
-        cp ${./size/split_layers.py} split_layers.py
-        cp ${./size/test_split_layers.py} test_split_layers.py
+        install -m 0644 ${./size/split_layers.py} split_layers.py
+        install -m 0644 ${./size/test_split_layers.py} test_split_layers.py
         python3 -B -m unittest -v test_split_layers
-        cp split_layers.py "$out"
+        install -Dm644 split_layers.py "$out"
       '';
   dockerTools = pkgs.dockerTools.override {
     buildPackages = buildPkgs // {

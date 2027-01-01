@@ -64,7 +64,7 @@ for (const coreName of ["edit", "obs_recall", "update_plan", "subagent"]) {
 for (const specName of [
   "lsp",
   "debug",
-  "ast_grep_search",
+  "zvec_grep",
   "claude_code",
   "hermes_query",
   "antigravity_cli",

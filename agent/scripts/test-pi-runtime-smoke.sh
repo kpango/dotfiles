@@ -808,7 +808,9 @@ PY
 if [[ -f "$PI_DIR/mcp.json" ]]; then
     TRAIL_AVAILABLE=0
     command -v trail &>/dev/null && TRAIL_AVAILABLE=1
-    python3 - "$PI_DIR/mcp.json" "$AGENT_DIR/mcp.json" "$TRAIL_AVAILABLE" <<'PY'
+    ZG_AVAILABLE=0
+    command -v zg &>/dev/null && ZG_AVAILABLE=1
+    python3 - "$PI_DIR/mcp.json" "$AGENT_DIR/mcp.json" "$TRAIL_AVAILABLE" "$ZG_AVAILABLE" <<'PY'
 import json
 import sys
 
@@ -818,6 +820,10 @@ if sys.argv[3] != "1":
     for srv in (data.get("mcpServers") or {}).values():
         if isinstance(srv, dict):
             srv["enabled"] = False
+if sys.argv[4] != "1":
+    zvec = (data.get("mcpServers") or {}).get("zvec-grep")
+    if isinstance(zvec, dict):
+        zvec["enabled"] = False
 with open(sys.argv[2], "w", encoding="utf-8") as fh:
     json.dump(data, fh, indent=2)
 PY
@@ -839,6 +845,7 @@ errors = data.get("errors") or []
 assert not errors, f"pi mcp list --json returned errors: {errors}"
 names = {s.get("name") for s in (data.get("servers") or [])}
 assert "trail" in names, f"missing trail MCP server in list: {sorted(names)}"
+assert "zvec-grep" in names, f"missing zvec-grep MCP server in list: {sorted(names)}"
 print(f"[OK] Pi 1.7.0 MCP config smoke: {len(names)} servers parsed, 0 errors")
 PY
 fi

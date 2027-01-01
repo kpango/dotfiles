@@ -1,6 +1,5 @@
 github.com/99designs/gqlgen@upgrade
 github.com/a8m/syncmap@upgrade
-github.com/amacneil/dbmate@upgrade
 github.com/bojand/ghz/cmd/ghz@upgrade
 github.com/bonnefoa/kubectl-fzf/v3/cmd/kubectl-fzf-completion@upgrade
 github.com/bonnefoa/kubectl-fzf/v3/cmd/kubectl-fzf-server@upgrade
@@ -12,15 +11,12 @@ github.com/davidrjenni/reftools/cmd/fillstruct@upgrade
 github.com/davidrjenni/reftools/cmd/fillswitch@upgrade
 github.com/davidrjenni/reftools/cmd/fixplurals@upgrade
 github.com/direnv/direnv@upgrade
-github.com/entireio/cli/cmd/entire@upgrade
 github.com/fatih/gomodifytags@upgrade
 github.com/fullstorydev/grpcurl/cmd/grpcurl@upgrade
 github.com/gnewton/chidley@upgrade
 github.com/go-delve/delve/cmd/dlv@upgrade
 github.com/gohugoio/hugo@upgrade
-github.com/GoogleCloudPlatform/scion/cmd/scion@upgrade
 github.com/google/yamlfmt/cmd/yamlfmt@upgrade
-github.com/go-task/task/v3/cmd/task@upgrade
 github.com/gotesttools/gotestfmt/v2/cmd/gotestfmt@upgrade
 github.com/hexdigest/gowrap/cmd/gowrap@upgrade
 github.com/hidetatz/kubecolor/cmd/kubecolor@upgrade

@@ -17,6 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 AGY = ROOT / "agent/harnesses/agy"
+MCP = ROOT / "agent/mcp"
 PI = ROOT / "agent/harnesses/pi"
 CLAUDE_PROJECT = ROOT / "agent/project/claude"
 
@@ -453,21 +454,28 @@ def projections():
     finally:
         os.close(root_fd)
 
-    agy_config_path = AGY / "mcp_config.json"
+    agy_config_path = MCP / "mcp_config.json"
     agy_config = strict_json_loads(
         read_regular_bytes(agy_config_path), display(agy_config_path)
     )
     if not isinstance(agy_config, dict) or not isinstance(agy_config.get("mcpServers"), dict):
-        raise ValueError("Agy mcp_config.json must contain an mcpServers object")
+        raise ValueError("agent/mcp/mcp_config.json must contain an mcpServers object")
     agy_servers = agy_config["mcpServers"]
     if "trail" not in agy_servers:
-        raise ValueError("Agy mcp_config.json is missing Trail MCP definition")
+        raise ValueError("agent/mcp/mcp_config.json is missing Trail MCP definition")
     trail = agy_servers.pop("trail")
     validate_mcp_server("trail", trail, display(agy_config_path))
     if not exact_json_equal(trail, {"command": "trail", "args": ["mcp"]}):
         raise ValueError("refusing to propagate an unreviewed Trail MCP command")
     for name, server in agy_servers.items():
         validate_mcp_server(name, server, display(agy_config_path))
+    zvec_grep = agy_servers.get("zvec-grep")
+    if zvec_grep is not None:
+        if any(key in zvec_grep for key in REMOTE_TRANSPORT_KEYS) or not exact_json_equal(
+            {key: zvec_grep.get(key) for key in ("command", "args")},
+            {"command": "zg", "args": ["--server", "--stdio", "--mcp-toolset", "full"]},
+        ):
+            raise ValueError("refusing to propagate an unreviewed zvec-grep MCP command")
 
     def require_object(container, key, location):
         val = container.setdefault(key, {})
@@ -540,6 +548,19 @@ def projections():
                 {"timeout", "exposure", "description", "enabled", "toolExposure"}
             ),
         )
+        if zvec_grep is not None:
+            timeout = zvec_grep.get("timeout", 60000)
+            if not is_strict_int(timeout) or timeout <= 0:
+                raise ValueError(
+                    "zvec-grep MCP timeout in agent/mcp/mcp_config.json must be a positive integer"
+                )
+            servers["zvec-grep"] = {
+                "command": zvec_grep["command"],
+                "args": copy.deepcopy(zvec_grep["args"]),
+                "timeout": max(1, (timeout + 999) // 1000),
+                "exposure": "codemode",
+                "description": "Local semantic/exact code search and call graph via zvec-grep",
+            }
         for name, server in servers.items():
             validate_mcp_server(name, server, "agent/harnesses/pi/mcp.json")
         return settings
@@ -565,7 +586,8 @@ def projections():
 
     claude_dest = ROOT / ".claude/settings.json"
     trail_mcp_dest = CLAUDE_PROJECT / "trail-mcp.json"
-    return {
+    zvec_mcp_dest = CLAUDE_PROJECT / "zvec-grep-mcp.json"
+    projections = {
         claude_dest: (
             read_regular_bytes(
                 claude_dest, allow_missing=True, missing_dir_msg="missing output directory"
@@ -585,6 +607,20 @@ def projections():
         AGY / "settings.json": update_json(AGY / "settings.json", agy),
         PI / "mcp.json": update_json(PI / "mcp.json", pi_mcp),
     }
+    if zvec_grep is not None:
+        projections[zvec_mcp_dest] = (
+            read_regular_bytes(
+                zvec_mcp_dest, allow_missing=True, missing_dir_msg="missing output directory"
+            ),
+            prettier_json_bytes(
+                {
+                    "type": "stdio",
+                    "command": zvec_grep["command"],
+                    "args": copy.deepcopy(zvec_grep["args"]),
+                }
+            ),
+        )
+    return projections
 
 
 def print_diff(path, current, desired):

@@ -89,6 +89,13 @@
       },
       "enabled": false,
       "description": "Slack channels, threads, and messages MCP server (Docker)"
+    },
+    "zvec-grep": {
+      "command": "zg",
+      "args": ["--server", "--stdio", "--mcp-toolset", "full"],
+      "timeout": 60,
+      "exposure": "codemode",
+      "description": "Local semantic/exact code search and call graph via zvec-grep"
     }
   }
 }

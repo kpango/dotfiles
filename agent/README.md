@@ -55,13 +55,16 @@ agent/
 
 ## MCP サーバー定義
 
-`harnesses/agy/mcp_config.json` は Agy MCP の正典です。Agy CLI は配布先の
+`mcp/mcp_config.json` は MCP 設定の正典です。Agy CLI はこの正典が配布された
 `~/.gemini/config/mcp_config.json` を読みます。`scripts/gen-harness-parity.py --write` は
 Trail の定義を Gemini (`.gemini/settings.json`)、Pi (`harnesses/pi/mcp.json`)、OpenCode (`opencode.json`)、
 Claude Code の明示登録用 (`project/claude/trail-mcp.json`) に反映し、Agy のその他のサーバーを
-`harnesses/agy/settings.json` に反映します。Claude Code はユーザー設定によってプロジェクト MCP を
-自動承認できるため、ルートの `.mcp.json` には登録しません。使う場合はこのリポジトリのルートで
-`claude mcp add-json --scope local trail - < agent/project/claude/trail-mcp.json` を実行してください。
+`harnesses/agy/settings.json` に反映します。`zvec-grep` は Pi (`harnesses/pi/mcp.json`) と
+Claude Code の明示登録用 (`project/claude/zvec-grep-mcp.json`) にも同じ正典から反映します。
+Claude Code はユーザー設定によってプロジェクト MCP を自動承認できるため、ルートの `.mcp.json` には
+登録しません。使う場合はこのリポジトリのルートで次のいずれかを実行してください。
+`claude mcp add-json --scope local trail - < agent/project/claude/trail-mcp.json`（Trail、local スコープ）と
+`claude mcp add-json --scope user zvec-grep - < agent/project/claude/zvec-grep-mcp.json`（zvec-grep、user スコープ）。
 `$comment` は `mcpServers` の外に置いてください。
 
 dotfiles プロジェクトの共有 Claude 設定は `project/claude/settings.json` が正典で、

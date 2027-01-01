@@ -1,5 +1,5 @@
 {
-  "$comment": "mcpServers は mcp_config.json から Trail を除いた生成ミラー。変更は mcp_config.json に加え、agent/scripts/gen-harness-parity.py --write で反映する。その他の設定はこのファイルで管理する。",
+  "$comment": "mcpServers は agent/mcp/mcp_config.json から Trail を除いた生成ミラー。変更は agent/mcp/mcp_config.json に加え、agent/scripts/gen-harness-parity.py --write で反映する。その他の設定はこのファイルで管理する。",
   "general": {
     "checkpointing": {
       "enabled": true
@@ -291,6 +291,15 @@
         "SLACK_BOT_TOKEN": "$SLACK_BOT_TOKEN",
         "SLACK_TEAM_ID": "$SLACK_TEAM_ID",
         "SLACK_CHANNEL_IDS": "$SLACK_CHANNEL_IDS"
+      },
+      "timeout": 60000
+    },
+    "zvec-grep": {
+      "command": "zg",
+      "args": ["--server", "--stdio", "--mcp-toolset", "full"],
+      "env": {
+        "HOME": "$HOME",
+        "PWD": "$PWD"
       },
       "timeout": 60000
     }

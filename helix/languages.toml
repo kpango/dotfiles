@@ -1,18 +1,8 @@
 # ==========================================
 #  Global / AI / Helper Settings
 # ==========================================
-[language-server.ai]
-command = "lsp-ai"
-
 [language-server.copilot]
 command = "copilot-language-server"
-
-[language-server.hx-lsp]
-command = "hx-lsp"
-
-[language-server.typos]
-command = "typos-lsp"
-config.diagnosticSeverity = "Info"
 
 # ==========================================
 #  Rust
@@ -29,7 +19,7 @@ inlayHints = { bindingModeHints = { enable = false } } # adjust if hints are too
 
 [[language]]
 name = "rust"
-language-servers = [ "rust-analyzer", "ai", "hx-lsp", "typos" ]
+language-servers = [ "rust-analyzer" ]
 formatter = { command = "rustfmt" }
 auto-format = true
 
@@ -68,7 +58,7 @@ roots = ["go.work", "go.mod"]
 auto-format = true
 # prefer goimports (or gofumpt) over gofmt — automates import organization.
 formatter = { command = "gofumpt" }
-language-servers = [ "gopls", "golangci-lint-lsp", "copilot", "ai", "hx-lsp", "typos" ]
+language-servers = [ "gopls", "golangci-lint-lsp", "copilot" ]
 
 # ==========================================
 #  C / C++
@@ -80,7 +70,7 @@ args = ["--background-index", "--clang-tidy", "--completion-style=detailed", "--
 
 [[language]]
 name = "cpp"
-language-servers = [ "clangd", "ai", "hx-lsp", "typos" ]
+language-servers = [ "clangd" ]
 auto-format = true
 
 # ==========================================
@@ -102,7 +92,7 @@ roots = ["pyproject.toml", "setup.py", "poetry.lock"]
 auto-format = true
 # use Ruff instead of Black (significantly faster)
 formatter = { command = "ruff", args = ["format", "-"] }
-language-servers = [ "pyright", "ruff", "ai", "hx-lsp", "typos" ]
+language-servers = [ "pyright", "ruff" ]
 
 # ==========================================
 #  Cloud Native (YAML / Kubernetes)
@@ -120,7 +110,7 @@ schemas = { "kubernetes" = ["/*.yaml", "/*.k8s.yaml"] }
 
 [[language]]
 name = "yaml"
-language-servers = [ "yamlls", "ai", "hx-lsp", "typos" ]
+language-servers = [ "yamlls" ]
 formatter = { command = "prettier", args = ["--parser", "yaml"] } # Prettier often produces cleaner formatting
 auto-format = true
 
@@ -135,7 +125,7 @@ args = ["lsp"]
 [[language]]
 name = "protobuf"
 roots = ["buf.work.yaml", "buf.yaml"]
-language-servers = [ "buf", "ai", "hx-lsp", "typos" ]
+language-servers = [ "buf" ]
 auto-format = true
 formatter = { command = "buf", args = ["format"] }
 
@@ -148,7 +138,7 @@ args = ["lsp", "stdio"]
 
 [[language]]
 name = "toml"
-language-servers = [ "taplo", "ai", "hx-lsp", "typos" ]
+language-servers = [ "taplo" ]
 auto-format = true
 
 [language-server.json]
@@ -157,11 +147,10 @@ args = ["--stdio"]
 
 [[language]]
 name = "json"
-language-servers = [ "json", "ai", "hx-lsp", "typos" ]
+language-servers = [ "json" ]
 auto-format = true
 
 [[language]]
 name = "lua"
 auto-format = true
 formatter = { command = "stylua", args = ["-"] }
-language-servers = [ "ai", "hx-lsp", "typos" ]

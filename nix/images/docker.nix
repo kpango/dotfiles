@@ -1,4 +1,4 @@
-# dockers/docker.Dockerfile: docker CLI + engine, buildx/compose, containerd, runc, trivy, dive, slim.
+# dockers/docker.Dockerfile: docker CLI + engine, buildx/compose, containerd, runc, trivy, slim.
 {
   pkgs,
   lib,
@@ -28,7 +28,6 @@ in
     ++ c.docker
     ++ (with pkgs; [
       containerd
-      dive
       docker-slim
       dockerfmt
       dockfmt
