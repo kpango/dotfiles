@@ -34,6 +34,10 @@
 #     build is cached (tests pass on Hydra), so the override is scoped out to keep
 #     the cache hit.
 #
+#   ccache — nixpkgs' ccache test suite (4.14.4) fails test.base/test.direct/test.hardlink
+#     in the Nix build sandbox on aarch64-darwin; that output is not in the binary cache,
+#     so Darwin host builds rebuild it. Disable tests there only; Linux remains cached.
+#
 #   hadolint — upstream prebuilt binary while spdx 1.1.0.1 / language-docker 16.0.0 are the
 #     Haskell set's versions (their build fails to configure). Self-disabling via the version
 #     guard; see the comment on the block below.
@@ -275,6 +279,9 @@
           };
     }
     // prev.lib.optionalAttrs prev.stdenv.hostPlatform.isDarwin {
+      ccache = prev.ccache.overrideAttrs (_old: {
+        doCheck = false;
+      });
       prmt = prev.prmt.overrideAttrs (_old: {
         doCheck = false;
       });
