@@ -249,6 +249,10 @@
             self.nixosConfigurations.${name}.config.system.build.diskoScript
         ) nixosHosts
         // {
+          plain-mirror-migration = import ./modules/home/dotfiles/checks.nix {
+            pkgs = mkPkgs settings.system.linux;
+            inherit home-manager settings;
+          };
           # core/devenv-common.nix / devenv-host.nix layers vs the container-only lists in images/<name>.nix.
           devenv-layers =
             let

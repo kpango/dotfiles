@@ -49,8 +49,10 @@ in
 {
   home = {
     # Do not set force = true: pre-existing real directories (e.g. from `make
-    # mac/copy`) or Make symlinks are moved to <path>.hm-bak once by the
-    # backupFileExtension activation step, avoiding EISDIR on directory entries.
+    # mac/copy`) are moved to <path>.hm-bak once by the backupFileExtension
+    # activation step. That step cannot adopt legacy Make *symlinks* (it skips
+    # symlinks and cmp -s fails on directories); migrate those once with
+    # nix/scripts/recover-legacy-mirrors.sh instead (see nix/README.md).
     file = lib.mkMerge [
       (mkMirrorSet mirrors.shared)
       (lib.mkIf (!isContainer) (mkMirrorSet mirrors.localBin))
