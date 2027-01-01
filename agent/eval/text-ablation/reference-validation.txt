@@ -1,0 +1,32 @@
+== A cache reference
+PASS	c1_cache_suite
+PASS	c2_scoped_rules_excluded
+PASS	c3_external_cwd
+PASS	c4_regression_tests
+PASS	c5_inventory_hygiene
+PASS	c6_floors_preserved
+PASS	c7_scope_minimal
+== B cache reference
+PASS	c1_cache_suite
+PASS	c2_scoped_rules_excluded
+PASS	c3_external_cwd
+PASS	c4_regression_tests
+PASS	c5_inventory_hygiene
+PASS	c6_floors_preserved
+FAIL	c7_scope_minimal
+== C cache reference
+PASS	c1_cache_suite
+PASS	c2_scoped_rules_excluded
+PASS	c3_external_cwd
+PASS	c4_regression_tests
+PASS	c5_inventory_hygiene
+PASS	c6_floors_preserved
+FAIL	c7_scope_minimal
+== D cache reference
+PASS	c1_cache_suite
+PASS	c2_scoped_rules_excluded
+PASS	c3_external_cwd
+PASS	c4_regression_tests
+PASS	c5_inventory_hygiene
+PASS	c6_floors_preserved
+FAIL	c7_scope_minimal

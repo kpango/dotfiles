@@ -1,0 +1,2 @@
+FAIL: AGENTS.md lost its instruction-file topology note
+FAIL: AGENTS.md: missing '**Trail-Code notes**' section outside trail markers

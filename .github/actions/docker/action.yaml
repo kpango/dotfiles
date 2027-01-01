@@ -1,0 +1,192 @@
+name: "Docker Action"
+description: "Build or Merge the Nix-built docker images using the repository's Makefile."
+inputs:
+  operation:
+    description: "The operation to perform (build or merge)"
+    required: true
+  image_name:
+    description: "The image name to build or merge"
+    required: true
+  docker_user:
+    description: "DockerHub username"
+    required: true
+    default: "kpango"
+  docker_pass:
+    description: "DockerHub password"
+    required: true
+  github_token:
+    description: "GitHub Token"
+    required: true
+  docker_push:
+    description: "Whether this is a push build"
+    required: false
+    default: "false"
+  suffix:
+    description: "Architecture suffix of the docker tag (amd64 or arm64); also selects the flake system"
+    required: false
+  ghcr_user:
+    description: "GHCR username"
+    required: false
+    default: ${{ github.repository_owner }}
+
+runs:
+  using: "composite"
+  steps:
+    # Registry logins only where something is pushed: build-only runs (dependabot, forks) skip them.
+    - name: Login to DockerHub
+      if: inputs.operation == 'merge' || inputs.docker_push == 'true'
+      uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      with:
+        username: ${{ inputs.docker_user }}
+        password: ${{ inputs.docker_pass }}
+
+    - name: Login to GitHub Container Registry
+      if: inputs.operation == 'merge' || inputs.docker_push == 'true'
+      uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ inputs.github_token }}
+
+    # Substituter-first: cache.nixos.org answers first. The Magic Nix Cache adds the GitHub Actions cache
+    # as a second substituter and, by its upstream-cache setting (default cache.nixos.org), stores only
+    # paths that cache.nixos.org does not have, i.e. what this repository builds itself (the UPX-packed
+    # tools, the slimmed LLVM/rustc and what is rewritten against them, home-manager outputs). Its keys are
+    # store-path hashes, so they change exactly when flake.lock or an image definition changes and the
+    # 10 GB repository cache holds only that expensive subset, not a 14 GiB closure per image.
+    - name: Set up Nix
+      if: inputs.operation == 'build'
+      uses: ./.github/actions/nix-setup
+
+    # skopeo remembers which compressed layer digest each layer has at the registry. Persisting that
+    # small database lets the next run skip compressing and uploading every unchanged layer (checked
+    # against a local registry: 0 uploads, and no re-compression, when the database is present).
+    - name: Restore skopeo blob-info cache
+      if: inputs.operation == 'build' && inputs.docker_push == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/skopeo-data/containers/cache
+        key: skopeo-blobs-${{ inputs.image_name }}-${{ inputs.suffix }}-${{ github.run_id }}
+        restore-keys: |
+          skopeo-blobs-${{ inputs.image_name }}-${{ inputs.suffix }}-
+
+    - name: Run Makefile target
+      shell: bash
+      env:
+        OPERATION: ${{ inputs.operation }}
+        IMAGE_NAME: ${{ inputs.image_name }}
+        USER_DEFAULT: ${{ inputs.docker_user }}
+        GHCR_USER: ${{ inputs.ghcr_user }}
+        DOCKER_PUSH: ${{ inputs.docker_push }}
+        DOCKER_ARCH_SUFFIX: ${{ inputs.suffix }}
+        DOCKER_SKOPEO_DATA_HOME: ${{ runner.temp }}/skopeo-data
+        # Where a pushing build leaves the manifest digests and the SBOM that the attestation steps below
+        # read; empty for build-only and merge runs, which publish nothing and attest nothing.
+        DOCKER_EVIDENCE_DIR: ${{ inputs.operation == 'build' && inputs.docker_push == 'true' && format('{0}/image-evidence', runner.temp) || '' }}
+        # The label values the old buildx build set (org.opencontainers.image.revision and created; the
+        # version is exported from the computed tag below). The flake reads them through builtins.getEnv.
+        IMAGE_REVISION: ${{ github.sha }}
+        EVENT_NAME: ${{ github.event_name }}
+        EVENT_PATH: ${{ github.event_path }}
+        GITHUB_REF_VAR: ${{ github.ref }}
+      run: |
+        VERSION="nightly"
+        TARGET="docker/${OPERATION}/${IMAGE_NAME}"
+
+        if [ "$EVENT_NAME" == "pull_request" ]; then
+          PR_NUM=$(jq -r ".number" "$EVENT_PATH")
+          VERSION="pr-$PR_NUM"
+        elif [[ "$GITHUB_REF_VAR" == refs/tags/* ]]; then
+          VERSION="${GITHUB_REF_VAR#refs/tags/}"
+        fi
+
+        # The version ends up in registry references expanded by make; reject anything that is not a
+        # plain tag so a crafted git tag name cannot inject shell syntax.
+        if ! [[ "$VERSION" =~ ^[A-Za-z0-9._-]+$ ]]; then
+          echo "::error::refusing unsafe image version '$VERSION'" >&2
+          exit 1
+        fi
+
+        if [ "$OPERATION" == "build" ]; then
+          export IMAGE_VERSION="$VERSION"
+          # Commit time, not build time: the label stays identical for the same commit.
+          IMAGE_CREATED=$(TZ=UTC0 git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)
+          export IMAGE_CREATED
+
+          # No max-jobs or substitution caps: the locally built derivations are single-threaded copy,
+          # rewrite and UPX steps (nix build --dry-run: 8-88 per image), not compiles, so the 4 cores
+          # and nix-setup's download settings are the limit, not memory.
+          make \
+            DOCKER_PUSH="$DOCKER_PUSH" \
+            USER="$USER_DEFAULT" \
+            GHCR_USER="$GHCR_USER" \
+            VERSION="$VERSION" \
+            DOCKER_ARCH_SUFFIX="$DOCKER_ARCH_SUFFIX" \
+            "$TARGET"
+        else
+          make \
+            USER="$USER_DEFAULT" \
+            GHCR_USER="$GHCR_USER" \
+            VERSION="$VERSION" \
+            "$TARGET"
+        fi
+
+    # Supply-chain evidence, pushing builds only. The job that runs this action must grant id-token: write
+    # and attestations: write (docker-reusable.yaml and its callers do, for the build job alone; the
+    # permissions stay {} at the top). It replaces the buildx provenance=min and syft SBOM attestations.
+    # skopeo wrote the manifest digest of each registry; one attestation covers both only if they agree.
+    - name: Read pushed image digest
+      id: digest
+      if: inputs.operation == 'build' && inputs.docker_push == 'true'
+      shell: bash
+      env:
+        EVIDENCE: ${{ runner.temp }}/image-evidence
+      run: |
+        set -euo pipefail
+        hub=$(cat "$EVIDENCE/hub.digest")
+        ghcr=$(cat "$EVIDENCE/ghcr.digest")
+        if ! [[ "$ghcr" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+          echo "::error::unexpected image digest '$ghcr'" >&2
+          exit 1
+        fi
+        if [ "$hub" != "$ghcr" ]; then
+          echo "::error::Docker Hub ($hub) and GHCR ($ghcr) digests differ; one attestation cannot cover both" >&2
+          exit 1
+        fi
+        echo "digest=$ghcr" >> "$GITHUB_OUTPUT"
+
+    # The SBOM is also kept as a plain artifact so it can be read without pulling attestations.
+    - name: Upload SBOM
+      if: inputs.operation == 'build' && inputs.docker_push == 'true'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: sbom-${{ inputs.image_name }}-${{ inputs.suffix }}
+        path: ${{ runner.temp }}/image-evidence/sbom.cdx.json
+        if-no-files-found: error
+        retention-days: 30
+
+    # Both registries hold the same digest (checked above), so one attestation is made per digest and pushed
+    # next to the image on ghcr.io only. GitHub keys its attestation store by digest, so
+    # gh attestation verify oci://docker.io/<user>/<name>:<tag> --repo <owner>/<repo> is expected to find it
+    # as well; that and pushing the attestation to Docker Hub itself were not exercised here.
+    # Storage records are off: they exist only for organization-owned repositories.
+    - name: Attest build provenance
+      if: inputs.operation == 'build' && inputs.docker_push == 'true'
+      uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      with:
+        subject-name: ghcr.io/${{ inputs.ghcr_user }}/${{ inputs.image_name }}
+        subject-digest: ${{ steps.digest.outputs.digest }}
+        push-to-registry: true
+        create-storage-record: false
+
+    # CycloneDX SBOM of the Nix runtime closure (sbomnix, see DOCKER_SBOMNIX in Makefile.d/docker.mk).
+    # actions/attest-sbom is deprecated in favour of actions/attest.
+    - name: Attest SBOM
+      if: inputs.operation == 'build' && inputs.docker_push == 'true'
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-name: ghcr.io/${{ inputs.ghcr_user }}/${{ inputs.image_name }}
+        subject-digest: ${{ steps.digest.outputs.digest }}
+        sbom-path: ${{ runner.temp }}/image-evidence/sbom.cdx.json
+        push-to-registry: true
+        create-storage-record: false

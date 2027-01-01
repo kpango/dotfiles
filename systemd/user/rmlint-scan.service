@@ -1,0 +1,24 @@
+[Unit]
+Description=Weekly rmlint scan (detect only, never deletes; review with /rmlint)
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=30m
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+MemoryMax=1G
+CPUQuota=100%
+TasksMax=64
+Environment="PATH=/usr/local/bin:/usr/bin:%h/.nix-profile/bin:/run/current-system/sw/bin"
+ExecStart=%h/go/src/github.com/kpango/dotfiles/agent/skills/rmlint/scripts/rmlint-scan.sh %h
+StandardOutput=journal
+StandardError=journal

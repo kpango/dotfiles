@@ -1,0 +1,12 @@
+[Unit]
+Description=Weekly Timer for rmlint scan
+
+[Timer]
+OnCalendar=Sun *-*-* 03:30:00
+RandomizedDelaySec=30m
+FixedRandomDelay=true
+AccuracySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

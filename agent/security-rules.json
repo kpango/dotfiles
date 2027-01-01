@@ -1,0 +1,304 @@
+{
+  "$comment": "claude/agy/pi の security-gate 実装(agent/hooks/claude/security-gate.sh・agent/hooks/claude/write-security-gate.sh・agent/hooks/agy/security-gate.sh・agent/hooks/pi/security-gate.ts)が共有する破壊的コマンド・機微パスのルールデータ。パターンはPCRE互換構文(非捕捉group・lookahead可、possessive/atomic/named-group不可)で記述し、grep -P(bash)・re(python3)・RegExp(node/TS)いずれでも同一に解釈されることをテスト済み(agent/scripts/test-security-rules.sh参照)。3実装を突き合わせた結果判明した保護範囲の差異(fork bomb検知パターン数・dd対象デバイスクラス・chmod対象パス・force-push検知の精度・git reset --hardのcd/-C解決有無)は、原則もっとも保護範囲が広い版を正典として採用した(安全側統合)。ロジック自体(cd/-C解決の手続き等、正規表現1本で表現できないもの)は各エンジンのコード側に残し、本ファイルは判定に使う「データ」のみを持つ。",
+  "shell_command_rules": [
+    {
+      "id": "rm_rf_root_home",
+      "description": "rm -r(f) を / , ~ , $HOME に対して実行(順序・組み合わせ違いのフラグも検出)",
+      "tier": "block",
+      "all_of": [
+        "\\brm\\b",
+        "(?:-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)",
+        "(?:^|[\\s'\"`(])(?:/(?:\\*|(?=[\\s;|&)'\"`$\\\\]|$))|~(?:/|/\\*|\\*)?(?=[\\s;|&)'\"`$\\\\]|$)|(?:\\$HOME|\\$\\{HOME\\})(?:/|/\\*|\\*)?(?=[\\s;|&)'\"`$\\\\]|$))"
+      ]
+    },
+    {
+      "id": "fork_bomb",
+      "description": "fork bomb (シェル関数を再帰的にバックグラウンド実行するパターン)",
+      "tier": "block",
+      "any_of": [":\\(\\)\\s*\\{\\s*:\\s*\\|\\s*:\\s*(?:&\\s*)?\\}\\s*;\\s*:"]
+    },
+    {
+      "id": "dd_raw_disk_write",
+      "description": "dd によるブロックデバイスへの直接書き込み",
+      "tier": "block",
+      "all_of": [
+        "(?i)\\bdd\\b",
+        "(?i)\\bof=/dev/(?:sd[a-z]|nvme[0-9]+(?:n[0-9]+)?|hd[a-z]|vd[a-z]|loop[0-9]|mapper/)"
+      ]
+    },
+    {
+      "id": "redirect_to_block_device",
+      "description": "shell redirect (>) によるブロックデバイスへの直接書き込み",
+      "tier": "block",
+      "any_of": [
+        "(?i)>\\s*/dev/(?:sd[a-z]|nvme[0-9]+(?:n[0-9]+)?|hd[a-z]|vd[a-z]|mapper/)"
+      ]
+    },
+    {
+      "id": "shred_block_device",
+      "description": "shred によるブロックデバイスの破壊",
+      "tier": "block",
+      "all_of": ["(?i)/dev/", "(?i)\\bshred\\b[^\\n]*/dev/"]
+    },
+    {
+      "id": "mkfs_block_device",
+      "description": "mkfs(拡張子付き/裸のいずれも)によるブロックデバイスへのファイルシステム作成",
+      "tier": "block",
+      "all_of": ["(?i)/dev/", "(?i)\\bmkfs(?:\\.[a-z0-9]+)?\\b[^\\n]*/dev/"]
+    },
+    {
+      "id": "git_add_mass_staging",
+      "description": "git add -A / --all / . / ./ / * / ./* (specific path指定のみを許可する規約違反)",
+      "tier": "block",
+      "all_of": [
+        "(?:[ \\t](?:-[a-zA-Z]*A|--all)(?:[\\s;&|)]|$)|[ \\t]\\.\\/?(?:[\\s;&|)]|$)|[ \\t](?:\\.\\/)?\\*)",
+        "(?:^|[;&|`(\\n]|[ \\t])git(?:[ \\t]+(?:-[Cc][ \\t]*(?:\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s\"'\\n]\\S*)|--(?:git-dir|work-tree|config-env)(?:=|[ \\t]+)(?:\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s\"'\\n]\\S*)|--no-pager))*[ \\t]+add[ \\t]+(?:[^\\s;&|\\n]+[ \\t]+)*(?:(?:-[a-zA-Z]*A|--all)(?:[\\s;&|)]|$)|\\.\\/?(?:[\\s;&|)]|$)|(?:\\.\\/)?\\*)"
+      ]
+    },
+    {
+      "id": "chmod_777_system_path",
+      "description": "システムパスへの再帰的 chmod 777",
+      "tier": "block",
+      "any_of": [
+        "(?i)\\bchmod[ \\t]+(?:-[a-zA-Z0-9-]+[ \\t]+)*(?:[0-7]?777|(?:a|ugo|o)[+=]rwx)[ \\t]+(?:-[a-zA-Z0-9-]+[ \\t]+)*(?:/\\*?|~(?:/\\S*)?|/(?:home|etc|usr|var|root|bin|sbin|lib|lib64)(?:/\\S*)?)(?:[\\s;&|)]|$)"
+      ]
+    },
+    {
+      "id": "git_clean_full_nuke",
+      "description": "git clean -f と -d または -x を同時指定(untracked+gitignoredファイルを一括削除、dry-run指定時は除外)",
+      "tier": "block",
+      "all_of": [
+        "\\bgit(?:\\s+(?:-[Cc]\\s*(?:\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s\"'\\n]\\S*)|--(?:git-dir|work-tree|config-env)(?:=|\\s+)(?:\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s\"'\\n]\\S*)|--no-pager))*\\s+clean\\b",
+        "(?:^|\\s)(?:-[a-zA-Z]*f[a-zA-Z]*|--force)(?:[\\s;&|)]|$)",
+        "(?:^|\\s)-[a-zA-Z]*[dx][a-zA-Z]*(?:[\\s;&|)]|$)"
+      ],
+      "not_any_of": [
+        "(?:^|\\s)(?:-[a-zA-Z]*n[a-zA-Z]*|--dry-run)(?:[\\s;&|)]|$)"
+      ]
+    },
+    {
+      "id": "git_clean_force_only",
+      "description": "git clean -f 単体(-d/-xを伴わない、未commit変更破棄の確認)。git_clean_full_nuke に一致した場合はそちらが優先(block)",
+      "tier": "ask",
+      "all_of": [
+        "\\bgit(?:\\s+(?:-[Cc]\\s*(?:\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s\"'\\n]\\S*)|--(?:git-dir|work-tree|config-env)(?:=|\\s+)(?:\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s\"'\\n]\\S*)|--no-pager))*\\s+clean\\b",
+        "(?:^|\\s)(?:-[a-zA-Z]*f[a-zA-Z]*|--force)(?:[\\s;&|)]|$)"
+      ],
+      "not_any_of": [
+        "(?:^|\\s)(?:-[a-zA-Z]*n[a-zA-Z]*|--dry-run)(?:[\\s;&|)]|$)",
+        "(?:^|\\s)-[a-zA-Z]*[dx][a-zA-Z]*(?:[\\s;&|)]|$)"
+      ]
+    },
+    {
+      "id": "git_checkout_discard",
+      "description": "git checkout . (未commit変更の破棄)",
+      "tier": "ask",
+      "any_of": [
+        "(?:^|[;&|`(]|\\s)git\\s+checkout\\s+(?:\\.|--\\s+\\.)(?:\\s|$)"
+      ]
+    },
+    {
+      "id": "force_push_protected_branch",
+      "description": "保護ブランチ(main/master/release/production)へのforce push・削除",
+      "tier": "block",
+      "all_of": [
+        "\\bgit(?:\\s+(?:-[Cc]\\s*(?:\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s\"'\\n]\\S*)|--(?:git-dir|work-tree|config-env)(?:=|\\s+)(?:\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s\"'\\n]\\S*)|--no-pager))*\\s+push\\b"
+      ],
+      "protected_branches": ["main", "master", "release", "production"],
+      "any_of_with_branches": [
+        "(?i)(?:-[a-zA-Z]*f\\b|--force\\b|--force-with-lease\\b|--force-if-includes\\b|\\+[^\\s:]*:|\\+refs/|\\+HEAD|\\+(?:{branches}))",
+        "(?i)(?:\\s:(?:refs/heads/)?\\b(?:{branches})\\b|(?:\\s-[a-zA-Z]*d\\b|--delete\\b)(?:\\s+[^\\s;&|]+)?\\s+(?:refs/heads/)?(?:{branches})\\b)"
+      ],
+      "target_branch_pattern": "(?i)(?:^|[\\s/:+]|\\brefs/heads/)(?:origin/|upstream/)?(?:{branches})(?:[\\s:;&|)]|$)"
+    },
+    {
+      "id": "kubectl_delete_prod",
+      "description": "本番namespaceへの kubectl delete",
+      "tier": "block",
+      "all_of": ["(?i)\\bkubectl\\b", "(?i)(?:^|\\s)delete(?:\\s|$)"],
+      "any_of": [
+        "(?i)(?:^|\\s)(?:-n[=\\s]*|--namespace[=\\s]+)(?:prod|production|vald-prod|vald-production)\\b",
+        "(?i)(?:^|\\s)(?:ns|namespace|namespaces)\\s+(?:prod|production|vald-prod|vald-production)\\b"
+      ]
+    },
+    {
+      "id": "helm_uninstall_prod",
+      "description": "本番namespaceへの helm uninstall/delete",
+      "tier": "block",
+      "all_of": [
+        "(?i)\\bhelm\\b",
+        "(?i)(?:^|\\s)(?:uninstall|delete|un|del|rm)(?:\\s|$)",
+        "(?i)(?:^|\\s)(?:-n[=\\s]*|--namespace[=\\s]+)(?:prod|production|vald-prod|vald-production)\\b"
+      ]
+    },
+    {
+      "id": "pipe_to_shell",
+      "description": "curl/wget や base64デコード/echo/printf で取得した内容をそのままシェルへ実行",
+      "tier": "block",
+      "all_of": [
+        "(?i)\\|\\s*(?:sudo\\s+)?(?:/[^\\s/|;&]*/)?(?:sh|bash|zsh|fish|dash|ksh|ash)\\b"
+      ],
+      "any_of": [
+        "(?i)\\b(?:curl|wget)\\b",
+        "(?i)\\b(?:base64\\s+(?:-d|--decode)|echo|printf)\\b"
+      ]
+    },
+    {
+      "id": "subshell_remote_exec",
+      "description": "プロセス置換 (<(curl|wget ...)) や eval \"$(curl|wget ...)\" によるリモートスクリプトの直接実行",
+      "tier": "block",
+      "any_of": [
+        "(?i)<\\(\\s*(?:curl|wget)\\b",
+        "(?i)\\beval\\s+[\"']?\\$\\(\\s*(?:curl|wget)\\b",
+        "(?i)\\beval\\s+[\"']?`\\s*(?:curl|wget)\\b"
+      ]
+    },
+    {
+      "id": "bash_param_transform_exec",
+      "description": "Bash パラメータ変換 (${var@P}) によるプロンプト展開経由の任意コマンド実行",
+      "tier": "block",
+      "all_of": ["@P\\}", "\\$\\{[^}\\n{]*@P\\}"]
+    },
+    {
+      "id": "git_reset_hard_protected_branch",
+      "description": "保護ブランチ(main/master)上での git reset --hard。cd/-C で対象ディレクトリを切り替えた場合はそちらのブランチで判定する(hookプロセス自身のcwdで判定するとバイパスされる既知の抜け穴 — claude実装で対策済み、agy/piは本統合で追随)",
+      "tier": "block",
+      "all_of": [
+        "\\bgit(?:\\s+(?:-[Cc]\\s*(?:\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s\"'\\n]\\S*)|--(?:git-dir|work-tree|config-env)(?:=|\\s+)(?:\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s\"'\\n]\\S*)|--no-pager))*\\s+reset\\b",
+        "(?:^|\\s)--hard\\b"
+      ],
+      "not_any_of": ["worktree"],
+      "protected_branches": ["main", "master"],
+      "cd_target_pattern": "\\bcd\\s+([^;&|\\n]+)\\s*(?:&&|;|\\n)",
+      "dash_c_target_pattern": "git\\s+-C\\s+(\"[^\"\\n]+\"|'[^'\\n]+'|\\S+)"
+    },
+    {
+      "id": "cloud_imds_ssrf",
+      "description": "クラウドメタデータエンドポイント(IMDS: 169.254.169.254 / 192.0.0.192 / 10進・16進・8進・IPv6射影・metadata.google.internal 等)へのアクセス",
+      "tier": "block",
+      "all_of": [
+        "(?i)\\b(?:curl|wget|fetch|http|httpie|xh|python[0-9.]*|node|bun|ruby|perl|nc|ncat|socat|telnet)\\b",
+        "(?i)(?:169\\.254\\.169\\.254|169\\.254\\.170\\.2|192\\.0\\.0\\.192|metadata\\.google\\.internal|metadata\\.goog\\b|100\\.100\\.100\\.200|fd00:0?ec2:(?::|(?:0{1,4}:){5})0*254|2852039166|2852039426|0x0*a9fea9fe|0x0*a9feaa02|0x0*a9\\.0x0*fe\\.0x0*(?:a9\\.0x0*fe|aa\\.0x0*0?2)|(?<![0-9])0+251\\.0*376\\.(?:0*251\\.0*376|0*252\\.0*2)|169\\.254\\.(?:43454|43522|0x0*a9\\.0x0*fe|0x0*aa\\.0x0*0?2)|169\\.(?:16777214|16689666)|(?:\\[?::ffff:|\\[?(?:0{1,4}:){5}ffff:)(?:169\\.254\\.169\\.254|169\\.254\\.170\\.2|0*a9fe:0*a9fe|0*a9fe:0*aa02)\\]?)"
+      ]
+    },
+    {
+      "id": "sensitive_file_upload_exfil",
+      "description": "curl/wget/nc/scp/rsync/スクリプト等による機微ファイル(.ssh/.aws/.gnupg/.kube/.env/.netrc/.cargo/credentials/.npmrc/.tfstate/terraform.tfvars/.credentials.json//etc/shadow)の外部送信",
+      "tier": "block",
+      "all_of": [
+        "(?i)(?:\\.ssh/|\\.aws/|\\.gnupg/|\\.kube/|\\.netrc\\b|\\.credentials\\.json\\b|\\.cargo/credentials(?:\\.toml)?\\b|\\.npmrc\\b|\\.tfstate(?:\\.backup)?\\b|\\bterraform\\.tfvars(?:\\.json)?\\b|\\.env(?:\\.[a-z0-9_-]+)?\\b|/etc/shadow\\b)"
+      ],
+      "any_of": [
+        "(?i)\\A(?=[\\s\\S]*\\bcurl\\b)[\\s\\S]*(?:^|\\s)(?:(?-i:-[FdT])(?:[\\s=@\"'<.]|$|[a-zA-Z0-9_.-]+=)|--(?:form|data(?:-ascii|-binary|-raw|-urlencode)?|upload-file|json)(?:[=\\s]|$))",
+        "(?i)\\A(?=[\\s\\S]*\\bwget\\b)[\\s\\S]*--(?:post-file|body-file)(?:[=\\s]|$)",
+        "(?i)\\b(?:nc|ncat|socat|scp|rsync)\\b",
+        "(?i)\\A(?=[\\s\\S]*\\b(?:python[0-9.]*|node|bun|ruby|perl)\\b)[\\s\\S]*(?:urllib|requests|httpx|http\\.client|net/http|lwp::|http::tiny|fetch\\(|https?://)"
+      ]
+    },
+    {
+      "id": "bash_dev_tcp_reverse_shell",
+      "description": "/dev/tcp/・/dev/udp/・/inet/(tcp|udp)/・nc -e・socat EXEC/SYSTEM 等を用いたリバースシェル・生ソケット通信",
+      "tier": "block",
+      "any_of": [
+        "(?i)/(?:dev|inet)/(?:tcp|udp)/[^\\s;|&]+",
+        "(?i)\\A(?=[\\s\\S]*(?:\\s-e\\s|\\s--(?:sh-|lua-)?exec\\b|\\s-c\\s))[\\s\\S]*\\b(?:nc|ncat)\\b[^;&|\\n]*(?:\\s-e\\s|\\s--(?:sh-|lua-)?exec\\b|\\s-c\\s)",
+        "(?i)\\A(?=[\\s\\S]*\\b(?:EXEC|SYSTEM):)[\\s\\S]*\\bsocat\\b[^;&|\\n]*\\b(?:EXEC|SYSTEM):"
+      ]
+    },
+    {
+      "id": "mkfifo_reverse_shell",
+      "description": "mkfifo 名前付きパイプとシェルへのパイプを組み合わせたリバースシェル",
+      "tier": "block",
+      "all_of": [
+        "(?i)\\bmkfifo\\b",
+        "(?i)\\|\\s*(?:sudo\\s+)?(?:/\\S*/)?(?:ba|z|da|k|a)?sh\\b"
+      ]
+    }
+  ],
+  "sensitive_write_path_rules": [
+    {
+      "id": "ssh_keys",
+      "label": "SSH keys / credentials",
+      "pattern": "(?:^|/)\\.ssh(?:/.*)?$"
+    },
+    {
+      "id": "ssh_id_files",
+      "label": "SSH private key files",
+      "pattern": "/id_(?:rsa|ed25519|ecdsa)(?:\\.[a-z0-9]+)?$"
+    },
+    {
+      "id": "gnupg",
+      "label": "GPG keys / configuration",
+      "pattern": "(?:^|/)\\.gnupg(?:/.*)?$"
+    },
+    {
+      "id": "aws_credentials",
+      "label": "AWS credentials / config",
+      "pattern": "(?:^|/)\\.aws(?:/.*)?$"
+    },
+    {
+      "id": "kube_config",
+      "label": "Kubeconfig",
+      "pattern": "(?:^|/)\\.kube(?:/config)?$|\\.kubeconfig$"
+    },
+    {
+      "id": "netrc",
+      "label": "Netrc credentials",
+      "pattern": "(?:^|/)\\.netrc$"
+    },
+    {
+      "id": "cargo_credentials",
+      "label": "Cargo credentials",
+      "pattern": "(?:^|/)\\.cargo/credentials(?:\\.toml)?$"
+    },
+    {
+      "id": "npmrc",
+      "label": "NPM credentials",
+      "pattern": "(?:^|/)\\.npmrc$"
+    },
+    {
+      "id": "claude_credentials",
+      "label": "Claude credentials",
+      "pattern": "(?:^|/)\\.claude/\\.credentials\\.json$"
+    },
+    {
+      "id": "generic_credentials_json",
+      "label": "Credentials file",
+      "pattern": "\\.credentials\\.json$"
+    },
+    {
+      "id": "private_key_cert",
+      "label": "Private key / certificate file",
+      "pattern": "\\.(?:pem|key|p12|pfx)$"
+    },
+    {
+      "id": "env_secrets",
+      "label": "Environment secrets (.env)",
+      "pattern": "(?:^|/)\\.env(?:\\.local|\\.production|\\.prod|\\.[a-zA-Z0-9_-]+)?$"
+    },
+    {
+      "id": "terraform_state",
+      "label": "Terraform state file",
+      "pattern": "\\.tfstate(?:\\.backup)?$"
+    },
+    {
+      "id": "terraform_vars",
+      "label": "Terraform variables file",
+      "pattern": "(?:^|/)terraform\\.tfvars(?:\\.json)?$"
+    },
+    {
+      "id": "etc_auth",
+      "label": "System authentication file (/etc)",
+      "pattern": "^/etc/(?:passwd|shadow|sudoers|sudoers\\.d|pam\\.d)"
+    },
+    { "id": "boot", "label": "Boot partition (/boot)", "pattern": "^/boot/" },
+    { "id": "sys", "label": "Sysfs (/sys)", "pattern": "^/sys/" },
+    { "id": "proc", "label": "Procfs (/proc)", "pattern": "^/proc/" },
+    { "id": "dev", "label": "Device node (/dev)", "pattern": "^/dev/" },
+    {
+      "id": "systemd_system_units",
+      "label": "Systemd system unit directory",
+      "pattern": "^/usr/lib/systemd/system/"
+    }
+  ]
+}

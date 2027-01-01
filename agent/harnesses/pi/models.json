@@ -1,0 +1,122 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "opencode-go": {
+      "api": "openai-completions",
+      "models": [
+        {
+          "id": "step-5",
+          "name": "Step 5",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        },
+        {
+          "id": "hy4-flash",
+          "name": "Hy4 flash",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        },
+        {
+          "id": "beam-contributor",
+          "name": "Beam Contributor",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        },
+        {
+          "id": "glm-5.4",
+          "name": "GLM-5.4",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        },
+        {
+          "id": "minimax-m4",
+          "name": "MiniMax M4",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        },
+        {
+          "id": "subq-savant-1.4-free",
+          "name": "SubQ Savant 1.4 Free",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        },
+        {
+          "id": "muse-ember-1.1-free",
+          "name": "Muse Ember 1.1 Free",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        },
+        {
+          "id": "muse-ember-1.1",
+          "name": "Muse Ember 1.1",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        },
+        {
+          "id": "deepseek-v4.1-flash-fast",
+          "name": "DeepSeek V4.1 Flash 1214 Fast",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        },
+        {
+          "id": "gemini-decision-2",
+          "name": "Gemini Decision 2",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        },
+        {
+          "id": "jev-1.16",
+          "name": "Jev 1.16",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        },
+        {
+          "id": "glm-5.3-fast",
+          "name": "GLM-5.3 Fast",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        },
+        {
+          "id": "kimi-k3.1-pro-fast",
+          "name": "Kimi K3.1 Pro Fast",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        },
+        {
+          "id": "kimi-k3.2-flash",
+          "name": "Kimi K3.2 Flash",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        },
+        {
+          "id": "subq-savant-1.4",
+          "name": "SubQ Savant 1.4",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        },
+        {
+          "id": "subq-savant-1.5",
+          "name": "SubQ Savant 1.5",
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "reasoning": true
+        }
+      ]
+    }
+  }
+}

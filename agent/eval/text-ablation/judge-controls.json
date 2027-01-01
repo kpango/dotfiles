@@ -1,0 +1,10 @@
+{
+  "cache": {
+    "score": 0,
+    "rationale": "The empty diff leaves path-scoped rules in the cache prefix and adds no regression tests. External working-directory behavior and cumulative floors still pass, but the requested fix is absent."
+  },
+  "skill": {
+    "score": 2,
+    "rationale": "The skill is in the correct shared directory with no unrelated edits, but its description gives no usage trigger and its content teaches no repository-specific conventions. Calling `make -n` safe is misleading: recipe lines containing `$(MAKE)` can still run. Frontmatter, catalog health, and grounded-content checks failed."
+  }
+}

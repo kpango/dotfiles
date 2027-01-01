@@ -1,0 +1,114 @@
+{
+  "A": {
+    "commit": "70201927f41a179ee686dfe880ff9da20d937ac0",
+    "bytes": {
+      "SYSTEM.md": 2117,
+      "AGENTS.md": 5644,
+      "project AGENTS.md": 4963,
+      "skill descriptions": 3628,
+      "total": 16352
+    },
+    "sha256": {
+      "SYSTEM.md": "99033f05b4ba6e022c3a8c2a64dc20d25075a8730766b1f5b3c37dfe3a5c829b",
+      "AGENTS.md": "7060082f1713bf43cf01faf284728b894164a79751ca2965a83e0959664ec256",
+      "project AGENTS.md": "6b31c15d53f22408d31bef87732b53024f4db7976b13df0dfe21c9fc8e4dfb0e"
+    },
+    "skills": true,
+    "injected": {
+      "chars": 21115,
+      "sections": {
+        "preamble": 2110,
+        "project_context": 10867,
+        "skills": 8138
+      },
+      "sha256": {
+        "preamble": "99033f05b4ba6e022c3a8c2a64dc20d25075a8730766b1f5b3c37dfe3a5c829b",
+        "project_context": "aa56b3cc614129eb9d1b5081d5126029f3ac80217c04c2609167bd440e97bbdd",
+        "skills": "426074279092ee0eb52ce76de7e70308415abdafe91f5ebb1978777abe17a497"
+      }
+    }
+  },
+  "B": {
+    "commit": "70201927f41a179ee686dfe880ff9da20d937ac0",
+    "bytes": {
+      "project AGENTS.md": 4963,
+      "skill descriptions": 0,
+      "total": 4963
+    },
+    "sha256": {
+      "project AGENTS.md": "6b31c15d53f22408d31bef87732b53024f4db7976b13df0dfe21c9fc8e4dfb0e"
+    },
+    "skills": false,
+    "injected": {
+      "chars": 7386,
+      "sections": {
+        "preamble": 126,
+        "tools": 274,
+        "rules": 589,
+        "docs": 1263,
+        "project_context": 5134
+      },
+      "sha256": {
+        "preamble": "52b86ec55caba7168f91b679de867d700924bf2641d661550566408fd6a59e48",
+        "tools": "c29eddfbf6a69dc28b8e8ad65642577c14430ef6b4fe0c6b9e53dc36751d6e8c",
+        "rules": "bf9668cf4d172444d3c18f52f0ef12d3b133b479a981b7990a2c0d50236b7893",
+        "docs": "b2cf3ad82088adb71eff0c74a299d8ca0c51268da912fcb4e4ce5b53abe6a74c",
+        "project_context": "7abcd951b3f0859f44cf3099131ee73b139c80d049268602f3f77404eb2e843c"
+      }
+    }
+  },
+  "C": {
+    "commit": "7abb2f3b027389b89aabd583c6f80e5930a958df",
+    "bytes": {
+      "SYSTEM.md": 514,
+      "AGENTS.md": 2910,
+      "project AGENTS.md": 1989,
+      "skill descriptions": 0,
+      "total": 5413
+    },
+    "sha256": {
+      "SYSTEM.md": "d590353d1729149daddcaeda86e1be6a43c3651517de1f08cd7f7283de552fac",
+      "AGENTS.md": "41a1a760406912e6d77d2fd7baff4957242c50c4c80ba4356129d990b5de3d21",
+      "project AGENTS.md": "85995c50b3974e2c7906dcf54a893d82fba8f71a731bcd483f62cfd46dbd63f3"
+    },
+    "skills": false,
+    "injected": {
+      "chars": 5680,
+      "sections": {
+        "preamble": 510,
+        "project_context": 5170
+      },
+      "sha256": {
+        "preamble": "d590353d1729149daddcaeda86e1be6a43c3651517de1f08cd7f7283de552fac",
+        "project_context": "ce185336da6ab447c25b5d318f1d148c8d22c560d0cbce16c32b4ab50680478a"
+      }
+    }
+  },
+  "D": {
+    "commit": "4bce6bc2c125f854483bf891fbdac8dc6ce4d1b0",
+    "bytes": {
+      "SYSTEM.md": 514,
+      "AGENTS.md": 2910,
+      "project AGENTS.md": 4963,
+      "skill descriptions": 0,
+      "total": 8387
+    },
+    "sha256": {
+      "SYSTEM.md": "d590353d1729149daddcaeda86e1be6a43c3651517de1f08cd7f7283de552fac",
+      "AGENTS.md": "41a1a760406912e6d77d2fd7baff4957242c50c4c80ba4356129d990b5de3d21",
+      "project AGENTS.md": "6b31c15d53f22408d31bef87732b53024f4db7976b13df0dfe21c9fc8e4dfb0e"
+    },
+    "skills": false,
+    "injected": {
+      "chars": 8645,
+      "sections": {
+        "preamble": 510,
+        "project_context": 8135
+      },
+      "sha256": {
+        "preamble": "d590353d1729149daddcaeda86e1be6a43c3651517de1f08cd7f7283de552fac",
+        "project_context": "0cd8becc849343c28ce37efc5ed320d45453e83ba6f55f02950d39029328ab3e"
+      }
+    }
+  }
+}
