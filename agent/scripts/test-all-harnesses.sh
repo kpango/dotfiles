@@ -272,6 +272,8 @@ register_suite "Security Rules Engine" "" 1 "" "" 0 "" -- bash "$ROOT/agent/scri
 register_suite "Vald Law Rules Engine" "" 1 "" "" 0 "" -- bash "$ROOT/agent/scripts/test-vald-law-rules.sh"
 # 7. Merged Directory Root Resolution
 register_suite "Merged Directory Root Resolution" "" 1 "" "" 0 "" -- bash "$ROOT/agent/scripts/test-merged-dir-root-resolution.sh"
+# 7b. Zsh Helper Optimizations (chword/zcache_eval/valdup NUL/skill-stats metadata)
+register_suite "Zsh Helper Optimizations" "" 1 "" "" 0 "" -- bash "$ROOT/agent/scripts/test-zsh-helpers.sh"
 # 8. Pi Extensions & Hooks Unit Tests (isolated HOME for blackboard; exclusive lock for subagent-mesh timing)
 register_suite "Pi Extension Unit Tests" "exclusive" 1 "bun" "" 1 "" -- bash "$ROOT/agent/scripts/test-pi-extensions.sh"
 # 8b. Pi Runtime Smoke (offline merged-dir staging + config + Bun dynamic-import smoke; live RPC gated on pi)

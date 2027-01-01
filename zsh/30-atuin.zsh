@@ -56,34 +56,64 @@ if (($+commands[atuin])); then
 	# synchronously via command substitution, blocking every command on atuin's own
 	# process-startup cost (~140-150ms here, independent of the daemon — a 12MB
 	# static binary, not an IPC cost; see AGENTS.md 2026-08-05 zsh-startup-perf).
-	# This mirrors prmt's existing async-fd pattern: fire the call in the background,
-	# collect the id via a zle -F callback once it's idle. If a command finishes
-	# before the previous start call's id arrives, that stale fd is dropped instead
-	# of risking a misattributed history end (precmd's empty-id guard then just
-	# skips recording duration/exit code for that one entry).
+	# Fire the call in the background, collect the id via zle -F or drain it in
+	# precmd (up to 5s) before the original atuin precmd runs, ensuring
+	# ATUIN_HISTORY_ID reaches `atuin history end`. A stale fd from an interrupted
+	# previous command is closed before starting a new one.
 	typeset -gi _atuin_history_start_fd=-1
+	# Preserve atuin's generated precmd so history end still runs (fire-and-forget)
+	# after we drain the async start fd below. alive at load: atuin.zsh is sourced by
+	# sheldon before combined.zsh loads this file.
+	if (($+functions[_atuin_precmd])) && (( ! $+functions[_atuin_precmd_orig] )); then
+		functions[_atuin_precmd_orig]=$functions[_atuin_precmd]
+	fi
+	_atuin_history_start_callback() {
+		local fd=$1 id=""
+		IFS= read -r -u $fd id 2>/dev/null
+		zle -F $fd 2>/dev/null
+		exec {fd}<&-
+		(( _atuin_history_start_fd == fd )) && _atuin_history_start_fd=-1
+		if [[ -n $id ]]; then
+			ATUIN_HISTORY_ID=$id
+			(( $+functions[__atuin_mark_output_start] )) && __atuin_mark_output_start
+		fi
+	}
 	_atuin_preexec() {
 		__atuin_preexec_time=${EPOCHREALTIME-}
 		if (( _atuin_history_start_fd >= 0 )); then
-			zle -F $_atuin_history_start_fd
+			zle -F $_atuin_history_start_fd 2>/dev/null
 			exec {_atuin_history_start_fd}<&-
 		fi
 		ATUIN_HISTORY_ID=""
-		exec {_atuin_history_start_fd}< <(atuin history start -- "$1" 2>/dev/null)
-		zle -F $_atuin_history_start_fd _atuin_history_start_callback
+		exec {_atuin_history_start_fd}< <(ATUIN_SHELL=zsh atuin history start --hook -- "$1" 2>/dev/null)
+		zle -F $_atuin_history_start_fd _atuin_history_start_callback 2>/dev/null
 	}
-	_atuin_history_start_callback() {
-		local fd=$1 id
-		IFS= read -r -u $fd id
-		zle -F $fd
-		exec {fd}<&-
-		_atuin_history_start_fd=-1
-		ATUIN_HISTORY_ID=$id
+	# Drain the pending async start before atuin's original precmd runs. Doing it
+	# at precmd (command already finished) keeps command start non-blocking while
+	# ensuring ATUIN_HISTORY_ID is populated for `atuin history end`.
+	_atuin_precmd() {
+		local _atuin_exit=$?
+		if (( _atuin_history_start_fd >= 0 )); then
+			local fd=$_atuin_history_start_fd id=""
+			_atuin_history_start_fd=-1
+			IFS= read -r -t 5 -u $fd id 2>/dev/null
+			zle -F $fd 2>/dev/null
+			exec {fd}<&-
+			if [[ -n $id ]]; then
+				ATUIN_HISTORY_ID=$id
+				(( $+functions[__atuin_mark_output_start] )) && __atuin_mark_output_start
+			fi
+		fi
+		if (($+functions[_atuin_precmd_orig])); then
+			# Restore the completed command's status for the original hook's
+			# `local EXIT="$?"`; `true` avoids a fork on the common success path.
+			if (( _atuin_exit == 0 )); then
+				true
+			else
+				(exit $_atuin_exit)
+			fi
+			_atuin_precmd_orig "$@"
+		fi
 	}
-	# _atuin_precmd: no override here — atuin's own generated version already
-	# backgrounds `history end` (fire-and-forget). A prior override made it
-	# synchronous to guarantee same-pane-vs-other-pane history ordering; that
-	# traded ~140ms/command for cross-pane sync ordering and was reverted after
-	# confirming the cost was atuin's binary startup, not daemon IPC (user
-	# confirmed prioritizing speed — see AGENTS.md 2026-08-05 zsh-startup-perf).
+	# Keep timing/exit handling in the original precmd; it backgrounds `history end`.
 fi

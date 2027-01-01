@@ -125,17 +125,17 @@ zprecompile() {
 jvgrule='(^|\/)\.zsh_history$|(^|\/)\.z$|(^|\/)\.cache|\.emlx$|\.mbox$|\.tar*|(^|\/)\.glide|(^|\/)\.stack|(^|\/)\.anyenv|(^|\/)\.gradle|(^|\/)vendor|(^|\/)Application\ Support|(^|\/)\.cargo|(^|\/)\.config|(^|\/)com\.apple\.|(^|\/)\.idea|(^|\/)\.zplug|(^|\/)\.nimble|(^|\/)build|(^|\/)node_modules|(^|\/)\.git$|(^|\/)\.svn$|(^|\/)\.hg$|\.o$|\.obj$|\.a$|\.exe~?$|\.schema.json&|\.svg$|(^|\/)tags$'
 
 _find_text_files() {
-	find $1 -type d \( -name 'vendor' -o -name '.git' -o -name '.svn' -o -name 'build' -o -name '*.mbox' -o -name '.idea' -o -name '.cache' -o -name 'Application\ Support' \) -prune -o -type f \( -name '.zsh_history' -o -name '*.zip' -o -name '*.tar.gz' -o -name '*.tar.xz' -o -name '*.o' -o -name '*.so' -o -name '*.dll' -o -name '*.a' -o -name '*.out' -o -name '*.pdf' -o -name '*.swp' -o -name '*.bak' -o -name '*.back' -o -name '*.bac' -o -name '*.class' -o -name '*.bin' -o -name '.z' -o -name '*.dat' -o -name '*.plist' -o -name '*.db' -o -name '*.webhistory' -o -name '*.schema.json' \) -prune -o -type f -print0
+	find "$1" -type d \( -name 'vendor' -o -name '.git' -o -name '.svn' -o -name 'build' -o -name '*.mbox' -o -name '.idea' -o -name '.cache' -o -name 'Application\ Support' \) -prune -o -type f \( -name '.zsh_history' -o -name '*.zip' -o -name '*.tar.gz' -o -name '*.tar.xz' -o -name '*.o' -o -name '*.so' -o -name '*.dll' -o -name '*.a' -o -name '*.out' -o -name '*.pdf' -o -name '*.swp' -o -name '*.bak' -o -name '*.back' -o -name '*.bac' -o -name '*.class' -o -name '*.bin' -o -name '.z' -o -name '*.dat' -o -name '*.plist' -o -name '*.db' -o -name '*.webhistory' -o -name '*.schema.json' \) -prune -o -type f -print0
 }
 
 greptext() {
 	if [ $# -eq 2 ]; then
 		if (($+commands[rg])); then
-			rg $2 $1
+			rg "$2" "$1"
 		elif (($+commands[jvgrep])); then
-			jvgrep -I -R $2 $1 --exclude $jvgrule
+			jvgrep -I -R "$2" "$1" --exclude "$jvgrule"
 		else
-			_find_text_files $1 | xargs -0 -P ${CPUCORES:-4} grep -rnwe $2 /dev/null
+			_find_text_files "$1" | xargs -0 -P ${CPUCORES:-4} grep -rnwe "$2" /dev/null
 		fi
 	else
 		echo "Not enough arguments"
@@ -163,25 +163,30 @@ chword() {
 		local sed_cmd="s${sep}$2${sep}$3${sep}g"
 
 		# GNU sed's bare -i takes no backup suffix; BSD/macOS sed's -i requires
-		# the (possibly empty) suffix as its own argument. GNU xargs' -r (skip
-		# invocation on empty input) has no BSD/macOS flag, but BSD/macOS xargs
-		# already behaves like -r by default, so it is only added on non-darwin.
+		# the (possibly empty) suffix as its own argument.
 		local -a sedi=(-i)
-		local -a xargs_re=(-r)
 		if [[ "$OSTYPE" == darwin* ]]; then
 			sedi=(-i '')
-			xargs_re=()
 		fi
-
+		local -a _files
+		local -a _cands
+		local _f _cand _rc=0
 		if (($+commands[rg])); then
-			rg --multiline -l $2 $1 | xargs -t "${xargs_re[@]}" -P ${CPUCORES:-4} \sed "${sedi[@]}" -E "$sed_cmd"
+			_files=(${(0)"$(rg --multiline -l --null -- "$2" "$1" 2>/dev/null)"})
 		elif (($+commands[ug])); then
-			cd $1 && ug -l $2 | xargs -t "${xargs_re[@]}" -P ${CPUCORES:-4} \sed "${sedi[@]}" -E "$sed_cmd" && cd -
-		elif (($+commands[jvgrep])); then
-			jvgrep -I -R $2 $1 --exclude $jvgrule -l -r | xargs -t "${xargs_re[@]}" -P ${CPUCORES:-4} \sed "${sedi[@]}" -E "$sed_cmd"
+			_files=(${(0)"$(ug -l --null -e "$2" -- "$1" 2>/dev/null)"})
 		else
-			_find_text_files $1 | xargs -0 "${xargs_re[@]}" -P ${CPUCORES:-4} grep -rnwe $2 | xargs -t "${xargs_re[@]}" -P ${CPUCORES:-4} \sed "${sedi[@]}" -E "$sed_cmd"
+			_cands=(${(0)"$(_find_text_files "$1")"})
+			for _cand in "${_cands[@]}"; do
+				[[ -n "$_cand" ]] || continue
+				grep -qEw -e "$2" -- "$_cand" 2>/dev/null && _files+=("$_cand")
+			done
 		fi
+		for _f in "${_files[@]}"; do
+			[[ -n "$_f" ]] || continue
+			\sed "${sedi[@]}" -E "$sed_cmd" -- "$_f" || _rc=1
+		done
+		return $_rc
 	else
 		echo "Not enough arguments"
 	fi

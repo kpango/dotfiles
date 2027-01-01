@@ -35,30 +35,24 @@ if (( need_eval )); then
 	fi
 
 	if /bin/mkdir "${cache_file}.lock" 2>/dev/null; then
-		# Always promote $cmd's stdout, even empty. At least one caller
-		# (zsh/10-editor.zsh's nvim_runtime cmd) is a `cond && echo ...` where a
-		# false $cond is a legitimate "nothing to cache" result (its
-		# Homebrew-runtime-path glob genuinely matching zero paths), not an
-		# error -- exit status alone can't tell the two apart, and an empty
-		# cache file sources as a harmless no-op either way. Skipping the
-		# promotion on a non-zero exit would leave $cache_file missing in that
-		# case, making every subsequent invocation re-run $cmd (no caching at
-		# all) and then fail at the unconditional `source "$cache_file"` below.
-		# PID-suffixed, like the fallback path below: a stale-lock takeover (see
-		# the comment above) can put two processes here writing at once, and a
-		# shared fixed ".tmp" name would let the second writer's O_TRUNC reset
-		# the file length under the first writer's still-in-flight fd, leaving
-		# a NUL-hole file behind once whichever write finishes last gets mv'd
-		# into place. A unique name per writer keeps each write self-contained,
-		# so the accepted risk is genuinely just last-writer-wins (whole $cmd
-		# outputs racing at the final mv), not partial-write corruption.
-		eval "$cmd" > "${cache_file}.tmp.$$"
-		/bin/mv -f "${cache_file}.tmp.$$" "$cache_file" || /bin/rm -f "${cache_file}.tmp.$$" 2>/dev/null
-		/bin/rmdir "${cache_file}.lock" 2>/dev/null
-		if (( defer == -1 )); then
-			zcompile -U -R "$cache_file" 2>/dev/null
+		# Promote only a successful generation; a failed generator must not
+		# poison the cache with empty/partial output. Callers whose generator is
+		# legitimately conditional return 0 explicitly (see nvim_runtime).
+		# PID-suffixed temp names keep concurrent stale-lock takeover writers
+		# self-contained (whole-output last-writer-wins, never a partial file).
+		local _tmp="${cache_file}.tmp.$$"
+		if eval "$cmd" > "$_tmp"; then
+			/bin/mv -f "$_tmp" "$cache_file" || /bin/rm -f "$_tmp" 2>/dev/null
 		else
-			zcompile -U -R "$cache_file" 2>/dev/null &|
+			/bin/rm -f "$_tmp" 2>/dev/null
+		fi
+		/bin/rmdir "${cache_file}.lock" 2>/dev/null
+		if [[ -f "$cache_file" ]]; then
+			if (( defer == -1 )); then
+				zcompile -U -R "$cache_file" 2>/dev/null
+			else
+				zcompile -U -R "$cache_file" 2>/dev/null &|
+			fi
 		fi
 	else
 		local i=0
@@ -67,8 +61,12 @@ if (( need_eval )); then
 			(( i++ ))
 		done
 		if [[ ! -f "$cache_file" ]]; then
-			eval "$cmd" > "${cache_file}.tmp.$$"
-			/bin/mv -f "${cache_file}.tmp.$$" "$cache_file" || /bin/rm -f "${cache_file}.tmp.$$" 2>/dev/null
+			local _ftmp="${cache_file}.tmp.$$"
+			if eval "$cmd" > "$_ftmp"; then
+				/bin/mv -f "$_ftmp" "$cache_file" || /bin/rm -f "$_ftmp" 2>/dev/null
+			else
+				/bin/rm -f "$_ftmp" 2>/dev/null
+			fi
 		fi
 	fi
 fi
@@ -76,7 +74,9 @@ fi
 (( defer == -1 )) && return
 
 if (( defer )) && (($+functions[zsh-defer])); then
-	zsh-defer source "$cache_file"
-else
+	if [[ -f "$cache_file" ]]; then
+		zsh-defer source "$cache_file"
+	fi
+elif [[ -f "$cache_file" ]]; then
 	source "$cache_file"
 fi

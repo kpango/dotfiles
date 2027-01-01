@@ -147,6 +147,9 @@ record_start() {
   echo "EVENT_ID=$event_id"
   echo "TIMESTAMP=$ts"
   echo "SKILL=$skill_name"
+  echo "INVOKER=$invoker"
+  echo "TASK_ID=$task_id"
+  echo "SESSION_ID=$session_id"
 }
 
 record_end() {

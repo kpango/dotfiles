@@ -7,6 +7,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"syscall"
@@ -482,6 +483,7 @@ func linuxGPUMetrics() (gpuMetrics, bool) {
 	now := time.Now().UnixNano()
 	const freshTTL = int64(12 * time.Second)
 	const staleTTL = int64(60 * time.Second)
+	cp := cacheDir + "/tmux-gpu-out"
 
 	var cbuf [128]byte
 	if cdata, cok := readSmallFileNT(gpuOutPathNT, cbuf[:]); cok {
@@ -511,9 +513,11 @@ func linuxGPUMetrics() (gpuMetrics, bool) {
 						return cached, true
 					}
 					if age >= freshTTL && age < staleTTL {
-						// Atomic lease: update timestamp to prevent multiple concurrent spawns
-						writeGPUCache(cacheDir+"/tmux-gpu-out", now, cached, true)
-						spawnGPURefresh()
+						// Flock-serialized lease: only one process advances the
+						// timestamp and spawns the refresh.
+						if reserveGPURefresh(cp, now, cached) {
+							spawnGPURefresh()
+						}
 						return cached, true
 					}
 				}
@@ -521,7 +525,6 @@ func linuxGPUMetrics() (gpuMetrics, bool) {
 		}
 	}
 
-	cp := cacheDir + "/tmux-gpu-out"
 	if m, ok := amdSysfsGPU(); ok {
 		writeGPUCache(cp, now, m, true)
 		return m, true
@@ -537,6 +540,36 @@ func linuxGPUMetrics() (gpuMetrics, bool) {
 
 	writeGPUCache(cp, now, gpuMetrics{}, false)
 	return gpuMetrics{}, false
+}
+
+// reserveGPURefresh atomically checks that the GPU cache is still stale and
+// advances its timestamp under an exclusive flock, so concurrent status renders
+// do not spawn duplicate nvidia-smi refreshes.
+func reserveGPURefresh(cp string, now int64, cached gpuMetrics) bool {
+	lockPath := cp + ".lock"
+	f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		_ = os.MkdirAll(filepath.Dir(cp), 0o755)
+		f, err = os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0o644)
+		if err != nil {
+			return true
+		}
+	}
+	defer f.Close()
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return false
+	}
+	defer syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+	if data, err := os.ReadFile(cp); err == nil {
+		if ts, _, ok := parseUintField(data); ok {
+			age := now - int64(ts)
+			if age >= 0 && age < int64(12*time.Second) {
+				return false
+			}
+		}
+	}
+	writeGPUCache(cp, now, cached, true)
+	return true
 }
 
 func amdSysfsGPU() (gpuMetrics, bool) {

@@ -48,7 +48,7 @@ format/zsh:
 		elif command -v beautysh >/dev/null 2>&1; then \
 			beautysh $(FORMAT_ZSH_FILES); \
 		else \
-			echo "No zsh formatter found (shfmt or beautysh)"; \
+			echo "No zsh formatter found (shfmt or beautysh)" >&2; exit 1; \
 		fi \
 	fi
 
@@ -65,7 +65,7 @@ format/nix:
 		if command -v nixfmt >/dev/null 2>&1; then \
 			nixfmt $(FORMAT_NIX_FILES); \
 		else \
-			echo "No Nix formatter found (nixfmt)"; \
+			echo "No Nix formatter found (nixfmt)" >&2; exit 1; \
 		fi \
 	fi
 
@@ -78,7 +78,7 @@ format/yaml:
 		elif command -v yamlfmt >/dev/null 2>&1; then \
 			yamlfmt $(FORMAT_YAML_FILES); \
 		else \
-			echo "No YAML formatter found (prettier or yamlfmt)"; \
+			echo "No YAML formatter found (prettier or yamlfmt)" >&2; exit 1; \
 		fi \
 	fi
 
@@ -89,7 +89,7 @@ format/go:
 		if command -v gofmt >/dev/null 2>&1; then \
 			gofmt -w $(FORMAT_GO_FILES); \
 		else \
-			echo "No Go formatter found (gofmt)"; \
+			echo "No Go formatter found (gofmt)" >&2; exit 1; \
 		fi \
 	fi
 
@@ -100,7 +100,7 @@ format/rust:
 		if command -v rustfmt >/dev/null 2>&1; then \
 			rustfmt $(FORMAT_RUST_FILES); \
 		else \
-			echo "No Rust formatter found (rustfmt)"; \
+			echo "No Rust formatter found (rustfmt)" >&2; exit 1; \
 		fi \
 	fi
 
@@ -113,7 +113,7 @@ format/json:
 		elif command -v jq >/dev/null 2>&1; then \
 			find $(ROOTDIR) -type f -name "*.json" -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*" | while IFS= read -r f; do jq . "$$f" > "$$f.tmp" && mv "$$f.tmp" "$$f"; done; \
 		else \
-			echo "No JSON formatter found (prettier or jq)"; \
+			echo "No JSON formatter found (prettier or jq)" >&2; exit 1; \
 		fi \
 	fi
 
@@ -124,7 +124,7 @@ format/md:
 		if command -v prettier >/dev/null 2>&1; then \
 			find $(ROOTDIR) -type f -name "*.md" -not -path "*/.git/*" -not -path "$(ROOTDIR)/.claude/*" | xargs -r prettier --write; \
 		else \
-			echo "No Markdown formatter found (prettier)"; \
+			echo "No Markdown formatter found (prettier)" >&2; exit 1; \
 		fi \
 	fi
 

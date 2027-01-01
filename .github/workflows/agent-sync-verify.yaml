@@ -104,6 +104,8 @@ jobs:
 
       - name: test-repo-hygiene.sh
         run: bash agent/scripts/test-repo-hygiene.sh
+      - name: test-zsh-helpers.sh
+        run: bash agent/scripts/test-zsh-helpers.sh
       - name: test-root-agent-files.sh
         run: bash agent/scripts/test-root-agent-files.sh
 

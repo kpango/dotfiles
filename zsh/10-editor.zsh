@@ -7,7 +7,7 @@ if [ -z "$VIM" ]; then
 			if [[ -f "$ZCACHE_DIR/nvim_runtime.zsh" ]]; then
 				source "$ZCACHE_DIR/nvim_runtime.zsh"
 			else
-				_zcache_eval nvim_runtime 0 'local rts=(/opt/homebrew/Cellar/neovim/*/share/nvim/runtime(N)); ((${#rts[@]} > 0)) && echo "export VIMRUNTIME=\"${rts[-1]}\""'
+				_zcache_eval nvim_runtime 0 'local rts=(/opt/homebrew/Cellar/neovim/*/share/nvim/runtime(N)); if ((${#rts[@]} > 0)); then echo "export VIMRUNTIME=\"${rts[-1]}\""; fi'
 			fi
 		elif [[ ${OSTYPE} == "linux"* ]] && [ -d /usr/share/nvim/runtime ]; then
 			export VIMRUNTIME="/usr/share/nvim/runtime"

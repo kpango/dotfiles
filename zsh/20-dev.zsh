@@ -95,9 +95,10 @@ valdup() {
 	_valdup_step() {
 		local label=$1
 		shift
-		local snap untracked_before untracked_after f outfile ignored rc
+		local snap outfile ignored rc _f _b _seen
+		local -a untracked_before untracked_after
 		snap=$(git stash create 2>/dev/null)
-		untracked_before=$(git ls-files --others --exclude-standard 2>/dev/null)
+		untracked_before=(${(0)"$(git ls-files -z --others --exclude-standard 2>/dev/null)"})
 		outfile=$(mktemp) || { print -u2 "_valdup_step: mktemp failed, cannot capture output for '$label'"; return 1; }
 		"$@" 2>&1 | tee "$outfile"
 		rc=${pipestatus[1]}
@@ -127,11 +128,15 @@ valdup() {
 			git restore --worktree --staged -- . 2>/dev/null ||
 				git checkout --quiet -- . 2>/dev/null
 		fi
-		untracked_after=$(git ls-files --others --exclude-standard 2>/dev/null)
-		comm -13 <(print -r -- "$untracked_before" | sort) <(print -r -- "$untracked_after" | sort) |
-			while IFS= read -r f; do
-				[[ -n $f ]] && "${_rm[@]:-rm}" -- "$f"
+		untracked_after=(${(0)"$(git ls-files -z --others --exclude-standard 2>/dev/null)"})
+		for _f in "${untracked_after[@]}"; do
+			[[ -n $_f ]] || continue
+			_seen=0
+			for _b in "${untracked_before[@]}"; do
+				[[ "$_b" == "$_f" ]] && { _seen=1; break; }
 			done
+			(( _seen )) || "${_rm[@]:-rm}" -- "$_f"
+		done
 		return 0
 	}
 	# vm.overcommit_memory=2 (strict) makes the 128-way parallel formatters and
