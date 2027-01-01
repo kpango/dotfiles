@@ -191,7 +191,7 @@
         installPhase = "true";
         outputHashMode = "recursive";
         outputHashAlgo = "sha256";
-        outputHash = "sha256-DswVnu128Y/jUI1RxiQ5G994BlbHxmJepVHnnVvm9SY=";
+        outputHash = "sha256-nXgbICgTas9wpv/lb3/iP/pF3v+rtF8Ihy0Fa9FYJ+8=";
         meta = {
           description = "Trail-Code context graph CLI (npm package)";
           mainProgram = "trail";
